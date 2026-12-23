@@ -35,7 +35,7 @@ export function ResourceHand({ state, myPlayerId }: Props) {
   const overLimit = total > 7;
 
   return (
-    <div className="flex items-center gap-1 xl:gap-2 flex-shrink-0">
+    <div className="flex items-center gap-1 xl:gap-2 flex-1 min-w-0 md:flex-initial md:flex-shrink-0">
       {/* Compact total indicator */}
       <div
         className={`hidden xl:flex flex-col items-center justify-center px-2 py-1 rounded-xl border text-center min-w-[44px] ${
@@ -51,8 +51,8 @@ export function ResourceHand({ state, myPlayerId }: Props) {
         </span>
       </div>
 
-      {/* Resource cards */}
-      <div className="flex items-center gap-1 xl:gap-1.5">
+      {/* Resource cards: full-width 5-col grid on mobile, compact row on desktop */}
+      <div className="grid grid-cols-5 gap-1 w-full md:flex md:w-auto md:items-center md:gap-1 xl:gap-1.5">
         {RESOURCE_TYPES.map((res) => {
           const count = me.resources[res] || 0;
           const rate = rates[res] ?? 4;
@@ -60,18 +60,18 @@ export function ResourceHand({ state, myPlayerId }: Props) {
             <div
               key={res}
               title={`${t(`res.${res}`)} (${count}) · ${rate}:1`}
-              className={`relative flex flex-col items-center justify-center px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border min-w-[40px] xl:min-w-[56px] transition-all duration-200 ${
+              className={`relative flex flex-col items-center justify-center px-1 md:px-1.5 xl:px-2.5 py-1 md:py-1 xl:py-1.5 rounded-xl border min-w-0 md:min-w-[40px] xl:min-w-[56px] transition-all duration-200 ${
                 RESOURCE_COLORS[res]
               } ${count === 0 ? "opacity-35 grayscale" : "shadow-md"}`}
             >
               {rate < 4 && (
-                <span className="absolute -top-1.5 -right-1 px-1 py-px rounded bg-sky-500 text-[8px] font-black text-white leading-none shadow">
+                <span className="absolute -top-1.5 -right-0.5 md:-right-1 px-1 py-px rounded bg-sky-500 text-[8px] font-black text-white leading-none shadow z-10">
                   {rate}:1
                 </span>
               )}
-              <div className="flex items-center gap-0.5 xl:gap-1">
+              <div className="flex items-center justify-center gap-0.5 xl:gap-1">
                 <span className="scale-[0.72] xl:scale-[0.82] -mx-1">{RESOURCE_ICONS[res]}</span>
-                <span className="font-outfit font-black text-base xl:text-lg leading-none text-white">
+                <span className="font-outfit font-black text-sm sm:text-base xl:text-lg leading-none text-white">
                   {count}
                 </span>
               </div>

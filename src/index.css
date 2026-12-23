@@ -16,6 +16,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -31,7 +32,29 @@ body {
   background: var(--table-navy);
   font-family: var(--font-inter);
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dynamic viewport height with 100vh fallback for mobile browser chrome */
+.h-dvh-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.min-h-dvh-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Hide scrollbars on horizontal touch strips while preserving scroll */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Warm maritime tabletop backdrop */

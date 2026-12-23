@@ -189,6 +189,8 @@ const ru = {
 
   // Scoreboard
   "hud.players": "Игроки",
+  "hud.infoDrawer": "Игроки и журнал",
+  "hud.playersAndLog": "Игроки, банк и журнал",
   "hud.bank": "Банк",
   "hud.log": "Журнал",
   "hud.hand": "Ваши карты",
@@ -215,7 +217,9 @@ const ru = {
   "build.city": "Город",
   "build.devCard": "Развитие",
   "build.endTurn": "Завершить ход",
+  "build.endTurnShort": "Конец",
   "build.passSpecial": "Пас / Готово",
+  "build.passSpecialShort": "Пас",
   "build.deckLeft": "В колоде: {n}",
 
   // Trade
@@ -537,6 +541,8 @@ const en: Record<keyof typeof ru, string> = {
 
   // Scoreboard
   "hud.players": "Players",
+  "hud.infoDrawer": "Players & Log",
+  "hud.playersAndLog": "Players, Bank & Log",
   "hud.bank": "Bank",
   "hud.log": "Log",
   "hud.hand": "Your Hand",
@@ -563,7 +569,9 @@ const en: Record<keyof typeof ru, string> = {
   "build.city": "City",
   "build.devCard": "Dev Card",
   "build.endTurn": "End Turn",
+  "build.endTurnShort": "End",
   "build.passSpecial": "Pass / Done",
+  "build.passSpecialShort": "Pass",
   "build.deckLeft": "Deck: {n}",
 
   // Trade

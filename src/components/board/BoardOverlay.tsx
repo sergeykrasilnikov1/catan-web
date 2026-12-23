@@ -7,7 +7,7 @@ import {
     isValidRobberPlacement,
     isValidSettlementPlacement,
 } from "../../lib/game-logic/validation";
-import { HEX_SIZE, axialToPixel, scaleCoords } from "./math";
+import { HEX_SIZE, axialToPixel, hexCorners, pointsToString, scaleCoords } from "./math";
 import { RoadPiece } from "./RoadPiece";
 import { SettlementPiece } from "./SettlementPiece";
 import { CityPiece } from "./CityPiece";
@@ -142,16 +142,25 @@ export function BoardOverlay({
                         return (
                             <g
                                 key={`robber-target-${hexId}`}
-                                onClick={() => onHexClick(hexId)}
+                                onClick={() => {
+                                    setHoveredHexId(null);
+                                    onHexClick(hexId);
+                                }}
                                 onMouseEnter={() => setHoveredHexId(hexId)}
                                 onMouseLeave={() => setHoveredHexId(null)}
                                 style={{ cursor: "pointer" }}
                             >
+                                {/* Full-hex transparent touch/click hit area */}
+                                <polygon
+                                    points={pointsToString(hexCorners(x, y, HEX_SIZE))}
+                                    fill={isHovered ? "rgba(220, 38, 38, 0.14)" : "transparent"}
+                                />
                                 <circle
                                     cx={x}
                                     cy={y}
                                     r={HEX_SIZE * 0.72}
-                                    fill={isHovered ? "rgba(220, 38, 38, 0.24)" : "transparent"}
+                                    fill={isHovered ? "rgba(220, 38, 38, 0.16)" : "transparent"}
+                                    pointerEvents="none"
                                 />
                                 <circle
                                     cx={x}
@@ -162,6 +171,7 @@ export function BoardOverlay({
                                     strokeWidth={isHovered ? 3 : 2}
                                     strokeDasharray={isHovered ? undefined : "5 4"}
                                     className={isHovered ? undefined : "board-legal-hex"}
+                                    pointerEvents="none"
                                 />
                                 {isHovered && (
                                     <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity="0.88">
@@ -225,7 +235,11 @@ export function BoardOverlay({
                                     y2={p2.y}
                                     stroke="transparent"
                                     strokeWidth={24}
-                                    onClick={() => onEdgeClick(edge.id)}
+                                    strokeLinecap="round"
+                                    onClick={() => {
+                                        setHoveredEdgeId(null);
+                                        onEdgeClick(edge.id);
+                                    }}
                                     onMouseEnter={() => setHoveredEdgeId(edge.id)}
                                     onMouseLeave={() => setHoveredEdgeId(null)}
                                     style={{ cursor: "pointer" }}
@@ -280,9 +294,12 @@ export function BoardOverlay({
                                 <circle
                                     cx={x}
                                     cy={y}
-                                    r={20}
+                                    r={22}
                                     fill="transparent"
-                                    onClick={() => onVertexClick(vertex.id)}
+                                    onClick={() => {
+                                        setHoveredVertexId(null);
+                                        onVertexClick(vertex.id);
+                                    }}
                                     onMouseEnter={() => setHoveredVertexId(vertex.id)}
                                     onMouseLeave={() => setHoveredVertexId(null)}
                                     style={{ cursor: "pointer" }}

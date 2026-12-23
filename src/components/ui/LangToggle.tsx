@@ -12,7 +12,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
       <button
         type="button"
         onClick={() => setLang("ru")}
-        className={`px-2.5 py-1 rounded-full transition-all ${
+        className={`px-1.5 sm:px-2.5 py-1 rounded-full transition-all ${
           lang === "ru"
             ? "bg-amber-400 text-slate-950 shadow-sm"
             : "text-amber-100/60 hover:text-amber-100"
@@ -23,7 +23,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
       <button
         type="button"
         onClick={() => setLang("en")}
-        className={`px-2.5 py-1 rounded-full transition-all ${
+        className={`px-1.5 sm:px-2.5 py-1 rounded-full transition-all ${
           lang === "en"
             ? "bg-amber-400 text-slate-950 shadow-sm"
             : "text-amber-100/60 hover:text-amber-100"

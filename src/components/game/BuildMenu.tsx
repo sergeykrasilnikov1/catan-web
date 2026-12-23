@@ -31,6 +31,14 @@ const MINI_ICON: Record<ResourceType, React.ReactNode> = {
   ore: <Mountain size={11} className="text-slate-300" />,
 };
 
+const MINI_DOT: Record<ResourceType, string> = {
+  wood: "bg-emerald-400",
+  brick: "bg-[#e06a45]",
+  wool: "bg-lime-300",
+  wheat: "bg-amber-300",
+  ore: "bg-slate-300",
+};
+
 export function BuildMenu({
   state,
   myPlayerId,
@@ -86,7 +94,7 @@ export function BuildMenu({
     isMyTurn && state.devCardDeckCount > 0 && canAfford(devCost, me);
 
   return (
-    <div className="flex items-center gap-1 xl:gap-1.5 flex-shrink-0">
+    <div className="flex items-center gap-[3px] md:gap-1 xl:gap-1.5 flex-1 min-w-0 md:flex-initial md:flex-shrink-0">
       {options.map((opt) => {
         const affordable = canAfford(opt.cost, me);
         const belowLimit = opt.built < opt.limit;
@@ -100,7 +108,7 @@ export function BuildMenu({
             onClick={() => onSetPlacementMode(isActive ? null : opt.type)}
             disabled={!canClick && !isActive}
             title={`${opt.label} (${opt.built}/${opt.limit})`}
-            className={`relative flex flex-col items-start px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border transition-all min-w-[56px] xl:min-w-[84px] ${
+            className={`relative flex flex-col items-center md:items-start justify-center px-1 md:px-1.5 xl:px-2.5 py-1 xl:py-1.5 min-h-[42px] md:min-h-0 flex-1 min-w-[36px] md:flex-initial md:min-w-[56px] xl:min-w-[84px] rounded-xl border transition-all ${
               isActive
                 ? "border-sky-400 bg-sky-500/20 text-sky-100 shadow-[0_0_16px_rgba(56,189,248,0.3)]"
                 : canClick
@@ -108,16 +116,29 @@ export function BuildMenu({
                 : "border-white/8 bg-slate-950/35 text-white/30 opacity-50 cursor-not-allowed"
             }`}
           >
-            <div className="flex items-center justify-between w-full gap-1 mb-0.5">
+            <div className="flex items-center justify-center md:justify-between w-full gap-0.5 md:gap-1 mb-0.5">
               <span className="inline-flex items-center gap-1 font-outfit font-bold text-[11px] leading-none truncate">
                 {opt.icon}
                 <span className="hidden xl:inline">{opt.label}</span>
               </span>
-              <span className="text-[9px] font-mono opacity-65 leading-none">
+              <span className="text-[8px] md:text-[9px] font-mono opacity-65 leading-none">
                 {opt.built}/{opt.limit}
               </span>
             </div>
-            <div className="flex items-center gap-0.5 xl:gap-1">
+            {/* Mobile compact colored dots + count (fits 2×2 cleanly on 360px) */}
+            <div className="flex md:hidden flex-wrap items-center justify-center gap-x-1 gap-y-px max-w-full">
+              {(Object.entries(opt.cost) as [ResourceType, number][]).map(([res, amt]) => (
+                <span
+                  key={res}
+                  className="inline-flex items-center gap-[2px] text-[8px] font-mono font-bold leading-none"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${MINI_DOT[res]}`} />
+                  {amt}
+                </span>
+              ))}
+            </div>
+            {/* Desktop full resource icons */}
+            <div className="hidden md:flex items-center gap-0.5 xl:gap-1">
               {(Object.entries(opt.cost) as [ResourceType, number][]).map(([res, amt]) => (
                 <span
                   key={res}
@@ -138,22 +159,35 @@ export function BuildMenu({
         onClick={() => onDispatch({ type: "BUY_DEV_CARD" })}
         disabled={!canBuyDev}
         title={t("build.deckLeft", { n: state.devCardDeckCount })}
-        className={`flex flex-col items-start px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border transition-all min-w-[56px] xl:min-w-[84px] ${
+        className={`flex flex-col items-center md:items-start justify-center px-1 md:px-1.5 xl:px-2.5 py-1 xl:py-1.5 min-h-[42px] md:min-h-0 flex-1 min-w-[36px] md:flex-initial md:min-w-[56px] xl:min-w-[84px] rounded-xl border transition-all ${
           canBuyDev
             ? "border-purple-400/50 bg-purple-950/50 hover:bg-purple-900/60 hover:border-purple-300/80 text-purple-100"
             : "border-white/8 bg-slate-950/35 text-white/30 opacity-50 cursor-not-allowed"
         }`}
       >
-        <div className="flex items-center justify-between w-full gap-1 mb-0.5">
+        <div className="flex items-center justify-center md:justify-between w-full gap-0.5 md:gap-1 mb-0.5">
           <span className="inline-flex items-center gap-1 font-outfit font-bold text-[11px] leading-none">
             <Sparkles size={13} className={canBuyDev ? "text-purple-300" : ""} />
             <span className="hidden xl:inline">{t("build.devCard")}</span>
           </span>
-          <span className="text-[9px] font-mono opacity-65 leading-none">
+          <span className="text-[8px] md:text-[9px] font-mono opacity-65 leading-none">
             {state.devCardDeckCount}
           </span>
         </div>
-        <div className="flex items-center gap-0.5 xl:gap-1">
+        {/* Mobile compact colored dots + count */}
+        <div className="flex md:hidden flex-wrap items-center justify-center gap-x-1 gap-y-px max-w-full">
+          {(Object.entries(devCost) as [ResourceType, number][]).map(([res, amt]) => (
+            <span
+              key={res}
+              className="inline-flex items-center gap-[2px] text-[8px] font-mono font-bold leading-none"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${MINI_DOT[res]}`} />
+              {amt}
+            </span>
+          ))}
+        </div>
+        {/* Desktop full resource icons */}
+        <div className="hidden md:flex items-center gap-0.5 xl:gap-1">
           {(Object.entries(devCost) as [ResourceType, number][]).map(([res, amt]) => (
             <span
               key={res}
@@ -166,12 +200,12 @@ export function BuildMenu({
         </div>
       </button>
 
-      {/* Quick cancel placement */}
+      {/* Quick cancel placement (desktop; mobile has Cancel in top banner) */}
       {placementMode && (
         <button
           type="button"
           onClick={() => onSetPlacementMode(null)}
-          className="p-1.5 xl:p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-100/80 border border-white/15 transition-colors"
+          className="hidden md:inline-flex p-1.5 xl:p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-100/80 border border-white/15 transition-colors"
           title={t("common.cancel")}
           aria-label={t("common.cancel")}
         >

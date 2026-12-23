@@ -59,7 +59,7 @@ function TradeSlot({
       onClick={onInc}
       disabled={disabled}
       title={label}
-      className={`relative flex-1 flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition-all select-none min-w-0 ${
+      className={`relative flex-1 flex flex-col items-center justify-center py-2 sm:py-2.5 px-0.5 sm:px-1 rounded-xl border transition-all select-none min-w-0 ${
         count > 0
           ? isError
             ? "bg-red-500/25 border-red-400/70"
@@ -72,8 +72,8 @@ function TradeSlot({
           {badge}
         </span>
       )}
-      <div className="scale-[0.82]">{RESOURCE_ICONS[res]}</div>
-      <span className="text-[9px] font-bold text-amber-100/75 leading-none mt-1 truncate max-w-full">
+      <div className="scale-[0.76] sm:scale-[0.82]">{RESOURCE_ICONS[res]}</div>
+      <span className="text-[8.5px] sm:text-[9px] font-bold text-amber-100/75 leading-none mt-1 truncate max-w-full">
         {label}
       </span>
 
@@ -361,7 +361,7 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`relative flex flex-col items-center justify-center gap-0.5 px-2 xl:px-3 py-1.5 min-w-[48px] xl:min-w-[60px] h-[46px] xl:h-[50px] rounded-xl font-outfit font-bold transition-all border ${
+        className={`relative flex flex-col items-center justify-center gap-0.5 px-1.5 md:px-2 xl:px-3 py-1 md:py-1.5 min-w-[40px] md:min-w-[48px] xl:min-w-[60px] h-[42px] md:h-[46px] xl:h-[50px] rounded-xl font-outfit font-bold transition-all border ${
           open
             ? "bg-sky-500/25 border-sky-400 text-sky-100 shadow-lg"
             : hasVisiblePendingOffer
@@ -370,7 +370,7 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
         }`}
       >
         <RefreshCw size={14} />
-        <span className="text-[8px] xl:text-[9px] uppercase tracking-wider leading-none whitespace-nowrap">
+        <span className="text-[7.5px] md:text-[8px] xl:text-[9px] uppercase tracking-tight md:tracking-wider leading-none whitespace-nowrap">
           {triggerText}
         </span>
         {hasVisiblePendingOffer && (
@@ -381,8 +381,7 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
       {/* Popover Panel (fixed so parent containers never clip it) */}
       {open && (
         <div
-          className="fixed left-2 sm:left-3 bottom-[80px] sm:bottom-[84px] z-[85] w-[calc(100vw-16px)] sm:w-[376px] bg-slate-950 border border-amber-200/35 rounded-3xl p-4 flex flex-col gap-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
-          style={{ maxHeight: "calc(100vh - 140px)", overflowY: "auto" }}
+          className="fixed inset-x-2 bottom-[118px] sm:inset-x-auto sm:left-3 sm:bottom-[84px] z-[85] sm:w-[380px] max-h-[68dvh] overflow-y-auto slim-scroll bg-slate-950 border border-amber-200/35 rounded-3xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-outfit font-black text-xs text-amber-200 uppercase tracking-wider">

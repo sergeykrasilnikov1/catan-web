@@ -20,13 +20,13 @@ export function ConfirmModal({
 }: Props) {
   return (
     <motion.div
-      className="fixed inset-0 z-[105] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[105] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onClick={onCancel}
     >
       <motion.div
-        className="glass-panel rounded-3xl max-w-sm w-full p-6 text-center"
+        className="glass-panel rounded-3xl max-w-sm w-full max-h-[90dvh] overflow-y-auto slim-scroll p-4 sm:p-6 text-center"
         initial={{ scale: 0.92, y: 14 }}
         animate={{ scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}

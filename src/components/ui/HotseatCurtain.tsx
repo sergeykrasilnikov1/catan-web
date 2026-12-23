@@ -14,13 +14,13 @@ export function HotseatCurtain({ player, onConfirm }: Props) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[110] bg-slate-950 flex items-center justify-center p-6"
+      className="fixed inset-0 z-[110] bg-slate-950 flex items-center justify-center p-4 sm:p-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
       <div className="ocean-bg" />
       <motion.div
-        className="glass-panel rounded-3xl p-8 sm:p-10 max-w-md w-full text-center border border-amber-300/35"
+        className="glass-panel rounded-3xl p-6 sm:p-10 max-w-md w-full max-h-[90dvh] overflow-y-auto slim-scroll text-center border border-amber-300/35"
         initial={{ scale: 0.92, y: 16 }}
         animate={{ scale: 1, y: 0 }}
       >

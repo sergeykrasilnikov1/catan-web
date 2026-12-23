@@ -164,7 +164,7 @@ export function OnlineRoomPanel({ lobby }: Props) {
     <div className="flex flex-col gap-2.5 flex-1 min-h-0">
       {/* Room Code Header Card */}
       <div className="rounded-2xl bg-slate-950/65 border border-amber-300/25 p-3 flex flex-col gap-2 flex-shrink-0">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[10px] font-black uppercase tracking-widest text-amber-200/60">
               {t("lobby.online.roomCode")}
@@ -194,7 +194,7 @@ export function OnlineRoomPanel({ lobby }: Props) {
           <div className="font-mono font-black text-2xl tracking-[0.22em] text-amber-300 select-all leading-none">
             {lobby.roomCode}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={handleCopyCode}
@@ -297,7 +297,7 @@ export function OnlineRoomPanel({ lobby }: Props) {
 
       {/* Player Roster */}
       <div className="flex flex-col gap-1.5 min-h-0 flex-1">
-        <div className="flex items-center justify-between gap-2 flex-shrink-0">
+        <div className="flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
           <span className="text-[10px] font-black uppercase tracking-widest text-amber-200/60">
             {t("lobby.playerList")} ({lobby.players.length}/6)
           </span>
@@ -376,7 +376,7 @@ export function OnlineRoomPanel({ lobby }: Props) {
                       }}
                       maxLength={MAX_PLAYER_NAME_LENGTH}
                       placeholder={t("lobby.playerNamePlaceholder")}
-                      className="flex-1 min-w-0 bg-transparent text-xs font-bold text-amber-50 placeholder-amber-100/30 focus:outline-none border-b border-transparent focus:border-amber-300/50"
+                      className="flex-1 min-w-0 bg-transparent text-base sm:text-xs font-bold text-amber-50 placeholder-amber-100/30 focus:outline-none border-b border-transparent focus:border-amber-300/50"
                     />
                     {nameDraft.trim() && nameDraft.trim() !== p.name && (
                       <button
@@ -543,7 +543,7 @@ export function OnlineRoomPanel({ lobby }: Props) {
             onChange={(e) => setChatDraft(e.target.value)}
             maxLength={MAX_CHAT_TEXT_LENGTH}
             placeholder={t("chat.placeholder")}
-            className="flex-1 min-w-0 bg-slate-900/80 border border-white/10 focus:border-amber-300/50 rounded-lg px-2 py-1 text-[11px] text-amber-50 placeholder-amber-100/30 focus:outline-none"
+            className="flex-1 min-w-0 bg-slate-900/80 border border-white/10 focus:border-amber-300/50 rounded-lg px-2 py-1.5 sm:py-1 text-base sm:text-[11px] text-amber-50 placeholder-amber-100/30 focus:outline-none"
           />
           <button
             type="submit"

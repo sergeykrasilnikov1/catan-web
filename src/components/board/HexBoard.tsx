@@ -43,6 +43,13 @@ const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2.6;
 const ZOOM_STEP = 0.25;
 const DRAG_THRESHOLD_PX = 5;
+const TOUCH_DRAG_THRESHOLD_PX = 7;
+
+interface ViewState {
+    zoom: number;
+    panX: number;
+    panY: number;
+}
 
 const HARBOR_STYLE: Record<
     string,
@@ -245,6 +252,7 @@ export function HexBoard({
     const containerRef = useRef<HTMLDivElement | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const suppressTimerRef = useRef<number | null>(null);
+    const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
     const dragRef = useRef<{
         active: boolean;
         pointerId: number;
@@ -262,9 +270,30 @@ export function HexBoard({
         startPanY: 0,
         moved: false,
     });
+    const pinchRef = useRef<{
+        active: boolean;
+        startDist: number;
+        startMidX: number;
+        startMidY: number;
+        startZoom: number;
+        startWorldMidX: number;
+        startWorldMidY: number;
+        moved: boolean;
+    }>({
+        active: false,
+        startDist: 0,
+        startMidX: 0,
+        startMidY: 0,
+        startZoom: 1,
+        startWorldMidX: 0,
+        startWorldMidY: 0,
+        moved: false,
+    });
+    const hadMultiTouchRef = useRef(false);
     const suppressClickRef = useRef(false);
 
-    const [view, setView] = useState({ zoom: 1, panX: 0, panY: 0 });
+    const [view, setView] = useState<ViewState>({ zoom: 1, panX: 0, panY: 0 });
+    const viewRef = useRef<ViewState>(view);
     const [isDragging, setIsDragging] = useState(false);
 
     // Accurate bounding box covering hexes + outer frame + all harbor badges
@@ -280,7 +309,16 @@ export function HexBoard({
 
     // Reset zoom/pan when switching board sizes (e.g. base <-> 5-6 <-> 7-8)
     useEffect(() => {
-        setView({ zoom: 1, panX: 0, panY: 0 });
+        const next = { zoom: 1, panX: 0, panY: 0 };
+        viewRef.current = next;
+        activePointersRef.current.clear();
+        dragRef.current.active = false;
+        dragRef.current.moved = false;
+        pinchRef.current.active = false;
+        pinchRef.current.moved = false;
+        hadMultiTouchRef.current = false;
+        setIsDragging(false);
+        setView(next);
     }, [hexes.length]);
 
     const clampPan = useCallback(
@@ -302,21 +340,81 @@ export function HexBoard({
         [bounds.width, bounds.height]
     );
 
+    const commitView = useCallback((next: ViewState) => {
+        viewRef.current = next;
+        setView(next);
+    }, []);
+
+    const getSvgScale = useCallback(
+        (rect: DOMRect, zoom: number) => {
+            const vbW = bounds.width / zoom;
+            const vbH = bounds.height / zoom;
+            // Account for preserveAspectRatio="xMidYMid meet"
+            return Math.max(vbW / (rect.width || 1), vbH / (rect.height || 1));
+        },
+        [bounds.width, bounds.height]
+    );
+
+    const anchorPinch = useCallback(
+        (p1: { x: number; y: number }, p2: { x: number; y: number }) => {
+            const svg = svgRef.current;
+            if (!svg) return;
+            const rect = svg.getBoundingClientRect();
+            const cur = viewRef.current;
+            const scale = getSvgScale(rect, cur.zoom);
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const rectCenterX = rect.left + rect.width / 2;
+            const rectCenterY = rect.top + rect.height / 2;
+
+            pinchRef.current = {
+                active: true,
+                startDist: dist,
+                startMidX: midX,
+                startMidY: midY,
+                startZoom: cur.zoom,
+                startWorldMidX: bounds.centerX + cur.panX + (midX - rectCenterX) * scale,
+                startWorldMidY: bounds.centerY + cur.panY + (midY - rectCenterY) * scale,
+                moved: false,
+            };
+        },
+        [bounds.centerX, bounds.centerY, getSvgScale]
+    );
+
+    const armClickSuppression = useCallback(() => {
+        suppressClickRef.current = true;
+        if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+        }
+        suppressTimerRef.current = window.setTimeout(() => {
+            suppressTimerRef.current = null;
+            suppressClickRef.current = false;
+        }, 120);
+    }, []);
+
+    const clearClickSuppression = useCallback(() => {
+        suppressClickRef.current = false;
+        if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+            suppressTimerRef.current = null;
+        }
+    }, []);
+
     const handleZoomBy = useCallback(
         (delta: number) => {
-            setView(prev => {
-                const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((prev.zoom + delta).toFixed(2))));
-                if (nextZoom === prev.zoom) return prev;
-                const clamped = clampPan(prev.panX, prev.panY, nextZoom);
-                return { zoom: nextZoom, panX: clamped.panX, panY: clamped.panY };
-            });
+            const prev = viewRef.current;
+            const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((prev.zoom + delta).toFixed(2))));
+            if (nextZoom === prev.zoom) return;
+            const clamped = clampPan(prev.panX, prev.panY, nextZoom);
+            commitView({ zoom: nextZoom, panX: clamped.panX, panY: clamped.panY });
         },
-        [clampPan]
+        [clampPan, commitView]
     );
 
     const handleResetView = useCallback(() => {
-        setView({ zoom: 1, panX: 0, panY: 0 });
-    }, []);
+        commitView({ zoom: 1, panX: 0, panY: 0 });
+    }, [commitView]);
 
     // Non-passive wheel listener for smooth zoom without scrolling the page
     useEffect(() => {
@@ -326,40 +424,106 @@ export function HexBoard({
         const onWheel = (e: WheelEvent) => {
             e.preventDefault();
             const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-            setView(prev => {
-                const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.zoom * factor));
-                if (Math.abs(nextZoom - prev.zoom) < 0.001) return prev;
-                const clamped = clampPan(prev.panX, prev.panY, nextZoom);
-                return { zoom: nextZoom, panX: clamped.panX, panY: clamped.panY };
-            });
+            const prev = viewRef.current;
+            const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.zoom * factor));
+            if (Math.abs(nextZoom - prev.zoom) < 0.001) return;
+            const clamped = clampPan(prev.panX, prev.panY, nextZoom);
+            commitView({ zoom: nextZoom, panX: clamped.panX, panY: clamped.panY });
         };
 
         el.addEventListener("wheel", onWheel, { passive: false });
         return () => el.removeEventListener("wheel", onWheel);
-    }, [clampPan]);
+    }, [clampPan, commitView]);
 
     const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-        if (e.button !== 0) return;
-        dragRef.current = {
-            active: true,
-            pointerId: e.pointerId,
-            startX: e.clientX,
-            startY: e.clientY,
-            startPanX: view.panX,
-            startPanY: view.panY,
-            moved: false,
-        };
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+
+        const pointers = activePointersRef.current;
+        if (pointers.size === 0) {
+            clearClickSuppression();
+            hadMultiTouchRef.current = false;
+        }
+
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointers.size === 1) {
+            pinchRef.current.active = false;
+            pinchRef.current.moved = false;
+            dragRef.current = {
+                active: true,
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                startPanX: viewRef.current.panX,
+                startPanY: viewRef.current.panY,
+                moved: false,
+            };
+            return;
+        }
+
+        // Transitioning into 2+ finger pinch: cancel single-finger drag cleanly
+        if (pointers.size === 2) {
+            dragRef.current.active = false;
+            dragRef.current.moved = false;
+            hadMultiTouchRef.current = true;
+            suppressClickRef.current = true;
+            setIsDragging(true);
+            const [p1, p2] = Array.from(pointers.values());
+            anchorPinch(p1, p2);
+        }
     };
 
     const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+        const pointers = activePointersRef.current;
+        if (!pointers.has(e.pointerId)) return;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        // Two-finger pinch zoom & midpoint pan
+        if (pointers.size >= 2 && pinchRef.current.active && svgRef.current) {
+            const [p1, p2] = Array.from(pointers.values());
+            const pinch = pinchRef.current;
+            if (pinch.startDist < 4) {
+                anchorPinch(p1, p2);
+                return;
+            }
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            if (dist < 1) return;
+
+            if (
+                !pinch.moved &&
+                (Math.abs(dist - pinch.startDist) >= 2 ||
+                    Math.hypot(midX - pinch.startMidX, midY - pinch.startMidY) >= 2)
+            ) {
+                pinch.moved = true;
+            }
+
+            const rect = svgRef.current.getBoundingClientRect();
+            const rectCenterX = rect.left + rect.width / 2;
+            const rectCenterY = rect.top + rect.height / 2;
+            const nextZoom = Math.max(
+                MIN_ZOOM,
+                Math.min(MAX_ZOOM, pinch.startZoom * (dist / pinch.startDist))
+            );
+            const nextScale = getSvgScale(rect, nextZoom);
+            const nextPanX = pinch.startWorldMidX - bounds.centerX - (midX - rectCenterX) * nextScale;
+            const nextPanY = pinch.startWorldMidY - bounds.centerY - (midY - rectCenterY) * nextScale;
+            const clamped = clampPan(nextPanX, nextPanY, nextZoom);
+            commitView({ zoom: nextZoom, panX: clamped.panX, panY: clamped.panY });
+            return;
+        }
+
+        // Single-pointer drag pan
         const drag = dragRef.current;
         if (!drag.active || drag.pointerId !== e.pointerId) return;
 
         const dxPx = e.clientX - drag.startX;
         const dyPx = e.clientY - drag.startY;
         const dist = Math.hypot(dxPx, dyPx);
+        const threshold = e.pointerType === "touch" ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
 
-        if (!drag.moved && dist >= DRAG_THRESHOLD_PX) {
+        if (!drag.moved && dist >= threshold) {
             drag.moved = true;
             setIsDragging(true);
             e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -367,19 +531,28 @@ export function HexBoard({
 
         if (drag.moved && svgRef.current) {
             const rect = svgRef.current.getBoundingClientRect();
-            const vbW = bounds.width / view.zoom;
-            const vbH = bounds.height / view.zoom;
-            // Account for preserveAspectRatio="xMidYMid meet"
-            const scale = Math.max(vbW / (rect.width || 1), vbH / (rect.height || 1));
+            const cur = viewRef.current;
+            const scale = getSvgScale(rect, cur.zoom);
             const nextPanX = drag.startPanX - dxPx * scale;
             const nextPanY = drag.startPanY - dyPx * scale;
-            const clamped = clampPan(nextPanX, nextPanY, view.zoom);
-            setView(prev => ({ ...prev, panX: clamped.panX, panY: clamped.panY }));
+            const clamped = clampPan(nextPanX, nextPanY, cur.zoom);
+            commitView({ zoom: cur.zoom, panX: clamped.panX, panY: clamped.panY });
         }
     };
 
     useEffect(() => {
+        const resetPointers = () => {
+            activePointersRef.current.clear();
+            dragRef.current.active = false;
+            dragRef.current.moved = false;
+            pinchRef.current.active = false;
+            pinchRef.current.moved = false;
+            hadMultiTouchRef.current = false;
+            setIsDragging(false);
+        };
+        window.addEventListener("blur", resetPointers);
         return () => {
+            window.removeEventListener("blur", resetPointers);
             if (suppressTimerRef.current !== null) {
                 window.clearTimeout(suppressTimerRef.current);
                 suppressTimerRef.current = null;
@@ -388,33 +561,58 @@ export function HexBoard({
     }, []);
 
     const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
-        const drag = dragRef.current;
-        if (!drag.active || drag.pointerId !== e.pointerId) return;
-        if (drag.moved) {
-            suppressClickRef.current = true;
-            if (suppressTimerRef.current !== null) {
-                window.clearTimeout(suppressTimerRef.current);
-            }
-            suppressTimerRef.current = window.setTimeout(() => {
-                suppressTimerRef.current = null;
-                suppressClickRef.current = false;
-            }, 0);
-        }
-        dragRef.current.active = false;
-        dragRef.current.moved = false;
-        setIsDragging(false);
+        const pointers = activePointersRef.current;
+        const wasTracked = pointers.delete(e.pointerId);
         try {
             e.currentTarget.releasePointerCapture?.(e.pointerId);
         } catch {
             // Pointer capture may already be released
         }
+        if (!wasTracked) return;
+
+        // 3+ -> 2 pointers: re-anchor pinch on the remaining pair without jumping
+        if (pointers.size >= 2) {
+            const [p1, p2] = Array.from(pointers.values());
+            anchorPinch(p1, p2);
+            return;
+        }
+
+        // 2 -> 1 pointer: end pinch cleanly and re-anchor single-finger drag with zero jump
+        if (pointers.size === 1) {
+            const [remainingId, remainingPos] = Array.from(pointers.entries())[0];
+            pinchRef.current.active = false;
+            pinchRef.current.moved = false;
+            armClickSuppression();
+            dragRef.current = {
+                active: true,
+                pointerId: remainingId,
+                startX: remainingPos.x,
+                startY: remainingPos.y,
+                startPanX: viewRef.current.panX,
+                startPanY: viewRef.current.panY,
+                moved: false,
+            };
+            return;
+        }
+
+        // 1 -> 0 pointers: finalize gesture and suppress synthetic click if dragged or pinched
+        const shouldSuppress = dragRef.current.moved || hadMultiTouchRef.current;
+        if (shouldSuppress) {
+            armClickSuppression();
+        }
+        dragRef.current.active = false;
+        dragRef.current.moved = false;
+        pinchRef.current.active = false;
+        pinchRef.current.moved = false;
+        hadMultiTouchRef.current = false;
+        setIsDragging(false);
     };
 
     const handleClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
         if (suppressClickRef.current) {
             e.stopPropagation();
             e.preventDefault();
-            suppressClickRef.current = false;
+            clearClickSuppression();
         }
     };
 
@@ -467,8 +665,11 @@ export function HexBoard({
                 id="catan-board-svg"
                 viewBox={`${vbMinX} ${vbMinY} ${vbWidth} ${vbHeight}`}
                 preserveAspectRatio="xMidYMid meet"
-                className="board-svg-root w-full h-full"
-                style={{ cursor: isDragging ? "grabbing" : "grab" }}
+                className={`board-svg-root${isInteractive ? " board-svg-root--interactive" : ""} w-full h-full`}
+                style={{
+                    cursor: isDragging ? "grabbing" : "grab",
+                    touchAction: isInteractive ? "none" : "pan-y",
+                }}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerEnd}
@@ -707,7 +908,7 @@ export function HexBoard({
                 >
                     <button
                         type="button"
-                        className="board-zoom-btn"
+                        className="board-zoom-btn min-w-[32px] min-h-[32px]"
                         onClick={() => handleZoomBy(ZOOM_STEP)}
                         disabled={view.zoom >= MAX_ZOOM - 0.01}
                         title={t("board.zoomIn")}
@@ -716,13 +917,13 @@ export function HexBoard({
                         <Plus size={compact ? 13 : 15} strokeWidth={2.5} />
                     </button>
                     {!compact && (
-                        <div className="board-zoom-label" title={t("board.zoomCurrent")}>
+                        <div className="board-zoom-label hidden sm:inline" title={t("board.zoomCurrent")}>
                             {Math.round(view.zoom * 100)}%
                         </div>
                     )}
                     <button
                         type="button"
-                        className="board-zoom-btn"
+                        className="board-zoom-btn min-w-[32px] min-h-[32px]"
                         onClick={() => handleZoomBy(-ZOOM_STEP)}
                         disabled={view.zoom <= MIN_ZOOM + 0.01}
                         title={t("board.zoomOut")}
@@ -732,7 +933,7 @@ export function HexBoard({
                     </button>
                     <button
                         type="button"
-                        className="board-zoom-btn"
+                        className="board-zoom-btn min-w-[32px] min-h-[32px]"
                         onClick={handleResetView}
                         disabled={isDefaultView}
                         title={t("board.resetView")}

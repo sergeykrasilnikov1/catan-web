@@ -40,12 +40,12 @@ export function RulesModal({ onClose }: Props) {
       onClick={onClose}
     >
       <motion.div
-        className="glass-panel rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden"
+        className="glass-panel rounded-3xl max-w-2xl w-full max-h-[90dvh] flex flex-col overflow-hidden"
         initial={{ scale: 0.94, y: 18 }}
         animate={{ scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200/15 bg-slate-900/40">
+        <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-amber-200/15 bg-slate-900/40 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <BookOpen size={20} className="text-amber-300" />
             <h2 className="font-outfit font-black text-xl text-amber-50">
@@ -62,7 +62,7 @@ export function RulesModal({ onClose }: Props) {
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto slim-scroll flex flex-col gap-5 text-sm text-amber-100/80">
+        <div className="p-4 sm:p-6 overflow-y-auto slim-scroll flex flex-col gap-4 sm:gap-5 text-sm text-amber-100/80">
           {/* Building costs */}
           <section>
             <h3 className="flex items-center gap-2 font-outfit font-bold text-amber-200 uppercase tracking-wider text-xs mb-2.5">
@@ -165,7 +165,7 @@ export function RulesModal({ onClose }: Props) {
           </section>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-amber-200/15 bg-slate-900/40 flex justify-end">
+        <div className="px-4 py-3 sm:px-6 sm:py-3.5 border-t border-amber-200/15 bg-slate-900/40 flex justify-end flex-shrink-0">
           <button
             type="button"
             onClick={onClose}

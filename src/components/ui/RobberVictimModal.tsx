@@ -35,13 +35,13 @@ export function RobberVictimModal({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[95] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[95] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onClick={onCancel}
     >
       <motion.div
-        className="glass-panel rounded-3xl max-w-md w-full p-6 border border-amber-300/30 relative"
+        className="glass-panel rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto slim-scroll p-4 sm:p-6 border border-amber-300/30 relative"
         initial={{ scale: 0.92, y: 18 }}
         animate={{ scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}

@@ -37,12 +37,12 @@ export function VictoryModal({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
       <motion.div
-        className="glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-8 border border-amber-300/45 shadow-[0_0_80px_rgba(217,164,65,0.28)] max-h-[92vh] overflow-y-auto slim-scroll"
+        className="glass-panel rounded-3xl max-w-2xl w-full p-4 sm:p-8 border border-amber-300/45 shadow-[0_0_80px_rgba(217,164,65,0.28)] max-h-[90dvh] overflow-y-auto slim-scroll"
         initial={{ scale: 0.88, y: 24 }}
         animate={{ scale: 1, y: 0 }}
       >
@@ -59,7 +59,7 @@ export function VictoryModal({
               {t("victory.badge")}
             </span>
           </div>
-          <h2 className="font-outfit font-black text-3xl sm:text-4xl text-amber-50 mt-2">
+          <h2 className="font-outfit font-black text-2xl sm:text-4xl text-amber-50 mt-2">
             {t("victory.winner", { name: winner.name })}
           </h2>
           <p className="text-amber-300 font-bold mt-1 flex items-center gap-1.5">
@@ -69,7 +69,7 @@ export function VictoryModal({
         </div>
 
         {/* Winner VP breakdown */}
-        <div className="rounded-2xl bg-slate-950/55 border border-amber-200/20 p-4 mb-5">
+        <div className="rounded-2xl bg-slate-950/55 border border-amber-200/20 p-3 sm:p-4 mb-4 sm:mb-5">
           <div className="text-[11px] font-black uppercase tracking-widest text-amber-200/70 mb-2.5">
             {t("victory.breakdown")}
           </div>

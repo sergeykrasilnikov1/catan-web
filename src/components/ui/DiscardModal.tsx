@@ -88,31 +88,31 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
       <motion.div
-        className="glass-panel rounded-3xl max-w-lg w-full p-6 border border-red-400/35 shadow-[0_0_60px_rgba(220,38,38,0.22)]"
+        className="glass-panel rounded-3xl max-w-lg w-full max-h-[90dvh] overflow-y-auto slim-scroll p-4 sm:p-6 border border-red-400/35 shadow-[0_0_60px_rgba(220,38,38,0.22)]"
         initial={{ scale: 0.9, y: 24 }}
         animate={{ scale: 1, y: 0 }}
       >
-        <div className="flex items-start gap-3 mb-5">
-          <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-400/30 flex items-center justify-center text-red-400 flex-shrink-0">
-            <ShieldAlert size={24} />
+        <div className="flex items-start gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-red-500/15 border border-red-400/30 flex items-center justify-center text-red-400 flex-shrink-0">
+            <ShieldAlert size={22} />
           </div>
-          <div>
-            <h2 className="font-outfit font-black text-2xl text-red-300 leading-tight">
+          <div className="min-w-0">
+            <h2 className="font-outfit font-black text-xl sm:text-2xl text-red-300 leading-tight">
               {t("discard.title")}
             </h2>
-            <p className="text-sm text-amber-100/75 mt-1">
+            <p className="text-xs sm:text-sm text-amber-100/75 mt-1">
               {t("discard.subtitle", { total: totalCards, must: mustDiscard })}
             </p>
           </div>
         </div>
 
         {/* Status bar + quick tools */}
-        <div className="flex items-center justify-between gap-2 mb-4 px-3 py-2 rounded-xl bg-slate-950/50 border border-amber-200/15">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-4 px-3 py-2 rounded-xl bg-slate-950/50 border border-amber-200/15">
           <span
             className={`text-sm font-black ${
               ready ? "text-emerald-400" : "text-amber-300"
@@ -143,7 +143,7 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
         </div>
 
         {/* Resource pickers */}
-        <div className="grid grid-cols-5 gap-2 mb-6">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 mb-5 sm:mb-6">
           {RESOURCE_TYPES.map((res) => {
             const owned = Math.max(0, me.resources[res] || 0);
             const sel = selected[res];
@@ -151,7 +151,7 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
             return (
               <div
                 key={res}
-                className={`flex flex-col items-center gap-2 p-2.5 rounded-2xl border transition-all ${
+                className={`flex flex-col items-center gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 rounded-2xl border transition-all min-w-0 ${
                   owned === 0
                     ? "opacity-30 grayscale border-white/10 bg-slate-900/40"
                     : sel > 0
@@ -159,34 +159,34 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
                     : RESOURCE_COLORS[res]
                 }`}
               >
-                <div className="scale-90">{RESOURCE_ICONS[res]}</div>
-                <div className="text-[10px] font-bold text-center leading-tight opacity-90 truncate w-full">
+                <div className="scale-[0.8] sm:scale-90">{RESOURCE_ICONS[res]}</div>
+                <div className="text-[9px] sm:text-[10px] font-bold text-center leading-tight opacity-90 truncate w-full">
                   {t(`res.${res}`)}
                 </div>
-                <div className="text-xs font-mono font-bold text-amber-100/70">
-                  {owned - sel} / {owned}
+                <div className="text-[10px] sm:text-xs font-mono font-bold text-amber-100/70">
+                  {owned - sel}/{owned}
                 </div>
-                <div className="flex items-center gap-1 w-full justify-center">
+                <div className="flex items-center gap-0.5 sm:gap-1 w-full justify-center">
                   <button
                     type="button"
                     onClick={() => dec(res)}
                     disabled={sel === 0}
-                    className="w-7 h-7 rounded-lg bg-slate-950/70 hover:bg-slate-800 disabled:opacity-25 flex items-center justify-center text-white border border-white/10 transition-colors"
+                    className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg bg-slate-950/70 hover:bg-slate-800 disabled:opacity-25 flex items-center justify-center text-white border border-white/10 transition-colors flex-shrink-0"
                     aria-label={t("discard.removeAria", { res: t(`res.${res}`) })}
                   >
-                    <Minus size={12} strokeWidth={3} />
+                    <Minus size={11} strokeWidth={3} />
                   </button>
-                  <span className="w-5 text-center font-mono font-black text-sm text-white">
+                  <span className="w-3.5 sm:w-5 text-center font-mono font-black text-xs sm:text-sm text-white">
                     {sel}
                   </span>
                   <button
                     type="button"
                     onClick={() => inc(res)}
                     disabled={!canInc}
-                    className="w-7 h-7 rounded-lg bg-red-500/30 hover:bg-red-500/50 disabled:opacity-25 flex items-center justify-center text-white border border-red-400/30 transition-colors"
+                    className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg bg-red-500/30 hover:bg-red-500/50 disabled:opacity-25 flex items-center justify-center text-white border border-red-400/30 transition-colors flex-shrink-0"
                     aria-label={t("discard.addAria", { res: t(`res.${res}`) })}
                   >
-                    <Plus size={12} strokeWidth={3} />
+                    <Plus size={11} strokeWidth={3} />
                   </button>
                 </div>
               </div>

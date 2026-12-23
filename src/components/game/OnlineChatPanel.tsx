@@ -55,7 +55,7 @@ export function OnlineChatPanel({ isOpen, onClose }: Props) {
   return (
     <aside
       aria-label={t("chat.title")}
-      className="fixed right-3 top-[68px] bottom-[88px] z-[80] w-[300px] sm:w-[320px] max-w-[calc(100vw-24px)] bg-slate-950/95 backdrop-blur-xl border border-amber-200/30 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden"
+      className="fixed inset-x-2 top-[54px] bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-3 sm:top-[68px] sm:bottom-[88px] sm:w-[320px] z-[80] bg-slate-950/95 backdrop-blur-xl border border-amber-200/30 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.72)] flex flex-col overflow-hidden"
     >
       {/* Header */}
       <div className="px-3.5 py-2.5 border-b border-amber-200/15 bg-slate-900/70 flex items-center justify-between gap-2 flex-shrink-0">
@@ -137,7 +137,7 @@ export function OnlineChatPanel({ isOpen, onClose }: Props) {
           onChange={(e) => setDraft(e.target.value)}
           maxLength={MAX_CHAT_TEXT_LENGTH}
           placeholder={t("chat.placeholder")}
-          className="flex-1 min-w-0 bg-slate-950/80 border border-amber-200/20 focus:border-amber-300/60 rounded-xl px-3 py-2 text-xs text-amber-50 placeholder-amber-100/35 focus:outline-none"
+          className="flex-1 min-w-0 bg-slate-950/80 border border-amber-200/20 focus:border-amber-300/60 rounded-xl px-3 py-2 text-base sm:text-xs text-amber-50 placeholder-amber-100/35 focus:outline-none"
         />
         <button
           type="submit"

@@ -17,6 +17,7 @@ import {
   Check,
   Copy,
   Info,
+  Users,
 } from "lucide-react";
 import { useGameStore, type LocalGameConfig } from "@/store/gameStore";
 import { useAiTurn } from "@/hooks/useAiTurn";
@@ -38,6 +39,10 @@ import { BankDisplay } from "@/components/game/BankDisplay";
 import { ResourceAnimator } from "@/components/game/ResourceAnimator";
 import { DebugControls } from "@/components/game/DebugControls";
 import { OnlineChatPanel } from "@/components/game/OnlineChatPanel";
+import {
+  MobileInfoDrawer,
+  MobilePlayerStrip,
+} from "@/components/game/MobileInfoDrawer";
 import { LangToggle } from "@/components/ui/LangToggle";
 import { DiscardModal } from "@/components/ui/DiscardModal";
 import { DevCardModal } from "@/components/ui/DevCardModal";
@@ -96,6 +101,7 @@ export default function App() {
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showChat, setShowChat] = useState(false);
+  const [showMobileInfo, setShowMobileInfo] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(() => {
     try {
@@ -118,10 +124,11 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [error, dismissError]);
 
-  // Reset chat drawer when returning to lobby
+  // Reset chat & mobile info drawers when returning to lobby
   useEffect(() => {
     if (isLobby || !gameState) {
       setShowChat(false);
+      setShowMobileInfo(false);
     }
   }, [isLobby, gameState]);
 
@@ -535,7 +542,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden relative flex flex-col p-2 gap-2">
+    <div className="h-screen h-dvh-screen w-screen overflow-hidden relative flex flex-col px-1.5 sm:px-2 gap-1.5 sm:gap-2 pt-[max(0.375rem,env(safe-area-inset-top))] pb-[max(0.375rem,env(safe-area-inset-bottom))]">
       <div className="ocean-bg" />
       <div className="ocean-wave opacity-45" style={{ animationDelay: "-2s" }} />
       <div className="ocean-wave opacity-25" style={{ animationDelay: "-10s" }} />
@@ -663,23 +670,38 @@ export default function App() {
         <OnlineChatPanel isOpen={showChat} onClose={() => setShowChat(false)} />
       )}
 
+      {/* Mobile Slide-Over Info Drawer (Players / Bank / Log / Online Room Code) */}
+      <MobileInfoDrawer
+        isOpen={showMobileInfo}
+        onClose={() => setShowMobileInfo(false)}
+        state={gameState}
+        myPlayerId={viewerPlayerId}
+        activeBotId={activeBotId}
+        gameMode={gameMode}
+        roomCode={roomCode}
+        connectionStatus={connectionStatus}
+        onDispatch={sendAction}
+      />
+
       <ResourceAnimator state={gameState} />
 
-      {/* ─── ZONE 1: Top Header + Contextual Action Banner ─── */}
-      <header className="flex-shrink-0 flex flex-col gap-1.5 z-20">
-        <div className="glass-dark rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2">
-          {/* Left: Brand & Lobby */}
-          <div className="flex items-center gap-2 min-w-0">
+      {/* ─── ZONE 1: Top Header + Contextual Action Banner + Mobile Player Strip ─── */}
+      <header className="flex-shrink-0 flex flex-col gap-1 sm:gap-1.5 z-20">
+        <div className="glass-dark rounded-2xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center justify-between gap-1 sm:gap-2">
+          {/* Left: Brand, Lobby & Turn Pill on mobile */}
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={handleLobbyClick}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/12 border border-amber-200/15 text-xs font-bold text-amber-100/80 hover:text-amber-50 transition-colors flex-shrink-0"
+              className="inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded-xl bg-white/5 hover:bg-white/12 border border-amber-200/15 text-xs font-bold text-amber-100/80 hover:text-amber-50 transition-colors flex-shrink-0"
+              aria-label={t("common.lobby")}
+              title={t("common.lobby")}
             >
-              <ArrowLeft size={13} />
+              <ArrowLeft size={14} />
               <span className="hidden sm:inline">{t("common.lobby")}</span>
             </button>
             <div className="h-5 w-px bg-amber-200/15 hidden sm:block" />
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="hidden sm:flex items-center gap-1.5 min-w-0">
               <Compass size={17} className="text-amber-300 flex-shrink-0" />
               <span
                 className={`font-outfit font-black text-base text-amber-50 tracking-tight truncate ${
@@ -689,10 +711,23 @@ export default function App() {
                 {t("app.title")}
               </span>
             </div>
+            {/* Mobile compact turn pill right next to back button */}
+            {activeActorObj && (
+              <div className="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-950/65 border border-amber-200/20 text-[11px] font-bold text-amber-50 max-w-[104px] min-w-0">
+                <span
+                  className="w-2 h-2 rounded-full flex-shrink-0 border border-white/40"
+                  style={{ backgroundColor: activeActorObj.color }}
+                />
+                <span className="truncate">{activeActorObj.name}</span>
+                {activeActorObj.isBot && (
+                  <Bot size={11} className="text-indigo-300 flex-shrink-0" />
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Center: Turn badge + VP target */}
-          <div className="flex items-center gap-2 min-w-0">
+          {/* Center (sm+): Turn badge + VP target */}
+          <div className="hidden sm:flex items-center gap-2 min-w-0">
             {activeActorObj && (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/65 border border-amber-200/20 text-xs font-bold text-amber-50 max-w-[155px] xl:max-w-[190px]">
                 <span
@@ -716,13 +751,24 @@ export default function App() {
           </div>
 
           {/* Right: Controls */}
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+            {/* Mobile Info Drawer button (Players / Bank / Log / Online Room Code) */}
+            <button
+              type="button"
+              onClick={() => setShowMobileInfo(true)}
+              className="md:hidden p-1.5 rounded-xl bg-white/5 hover:bg-white/12 border border-amber-200/15 text-amber-100/80 hover:text-amber-50 transition-colors"
+              title={t("hud.infoDrawer")}
+              aria-label={t("hud.infoDrawer")}
+            >
+              <Users size={14} />
+            </button>
+
             {gameMode === "online" && roomCode && (
               <>
                 <button
                   type="button"
                   onClick={handleCopyHeaderCode}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-amber-300/25 text-[10px] sm:text-[11px] font-mono font-black tracking-wider text-amber-200 transition-colors whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-amber-300/25 text-[10px] sm:text-[11px] font-mono font-black tracking-wider text-amber-200 transition-colors whitespace-nowrap"
                   title={t("lobby.online.copyCode")}
                 >
                   {copiedCode ? (
@@ -733,7 +779,7 @@ export default function App() {
                   <span>{roomCode}</span>
                 </button>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border text-[10px] font-bold whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 p-1.5 sm:px-2 sm:py-1 rounded-xl border text-[10px] font-bold whitespace-nowrap ${
                     connectionStatus === "connected"
                       ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
                       : connectionStatus === "connecting" ||
@@ -766,7 +812,7 @@ export default function App() {
                   title={t("chat.open")}
                   aria-label={t("chat.open")}
                 >
-                  <MessageSquare size={15} />
+                  <MessageSquare size={14} className="sm:w-[15px] sm:h-[15px]" />
                   {unreadChatCount > 0 && !showChat && (
                     <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center shadow">
                       {unreadChatCount > 9 ? "9+" : unreadChatCount}
@@ -782,7 +828,11 @@ export default function App() {
               title={soundMuted ? t("common.soundOff") : t("common.soundOn")}
               aria-label={soundMuted ? t("common.soundOff") : t("common.soundOn")}
             >
-              {soundMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              {soundMuted ? (
+                <VolumeX size={14} className="sm:w-[15px] sm:h-[15px]" />
+              ) : (
+                <Volume2 size={14} className="sm:w-[15px] sm:h-[15px]" />
+              )}
             </button>
             <button
               type="button"
@@ -791,7 +841,7 @@ export default function App() {
               title={t("common.rules")}
               aria-label={t("common.rules")}
             >
-              <HelpCircle size={15} />
+              <HelpCircle size={14} className="sm:w-[15px] sm:h-[15px]" />
             </button>
             <LangToggle />
           </div>
@@ -800,7 +850,7 @@ export default function App() {
         {/* Contextual Action Banner */}
         {banner && (
           <div
-            className={`px-3.5 py-1.5 rounded-xl border text-center text-xs sm:text-[13px] font-bold flex items-center justify-center gap-2 transition-colors ${bannerToneClasses[banner.tone]}`}
+            className={`px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl border text-center text-[11px] sm:text-[13px] font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors ${bannerToneClasses[banner.tone]}`}
           >
             <span className="truncate">{banner.text}</span>
             {banner.cancellable && (
@@ -818,12 +868,20 @@ export default function App() {
             )}
           </div>
         )}
+
+        {/* Mobile Compact Player Chip Strip (tap any chip to open Players/Bank/Log drawer) */}
+        <MobilePlayerStrip
+          state={gameState}
+          myPlayerId={viewerPlayerId}
+          activeBotId={activeBotId}
+          onOpenDrawer={() => setShowMobileInfo(true)}
+        />
       </header>
 
-      {/* ─── ZONE 2: Left Sidebar + Center Board ─── */}
+      {/* ─── ZONE 2: Left Sidebar (desktop) + Center Board ─── */}
       <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
-        {/* Left Sidebar */}
-        <aside className="w-[228px] lg:w-[252px] xl:w-[276px] flex-shrink-0 flex flex-col gap-2 min-h-0 overflow-hidden">
+        {/* Left Sidebar (hidden on mobile, accessible via MobileInfoDrawer) */}
+        <aside className="hidden md:flex w-[228px] lg:w-[252px] xl:w-[276px] flex-shrink-0 flex-col gap-2 min-h-0 overflow-hidden">
           <div className="flex-shrink-0">
             <PlayerScoreboard
               state={gameState}
@@ -869,31 +927,43 @@ export default function App() {
         </main>
       </div>
 
-      {/* ─── ZONE 3: Bottom Command Bar ─── */}
-      <footer className="flex-shrink-0 glass-dark rounded-2xl px-2 xl:px-3 py-1.5 xl:py-2 flex items-center justify-between gap-1.5 xl:gap-2 z-20">
-        {/* Left group: Trade + Resource Hand */}
-        <div className="flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
-          <TradePanel
-            state={gameState}
-            myPlayerId={viewerPlayerId}
-            onDispatch={sendAction}
-          />
-          <div className="h-8 w-px bg-amber-200/15" />
+      {/* ─── ZONE 3: Bottom Command Bar (2 compact rows on mobile, 1 row on md+) ─── */}
+      <footer className="flex-shrink-0 glass-dark rounded-2xl px-2 xl:px-3 py-1.5 xl:py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 xl:gap-2 z-20">
+        {/* Mobile Row 1 / Desktop Left+Middle: Resource Hand + Dev Cards */}
+        <div className="flex items-center gap-1.5 xl:gap-2 w-full md:w-auto min-w-0 md:order-1">
+          {/* Desktop Trade button stays left of Resource Hand */}
+          <div className="hidden md:flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
+            <TradePanel
+              state={gameState}
+              myPlayerId={viewerPlayerId}
+              onDispatch={sendAction}
+            />
+            <div className="h-8 w-px bg-amber-200/15" />
+          </div>
+
           <ResourceHand state={gameState} myPlayerId={viewerPlayerId} />
+
+          <div className="flex items-center gap-1.5 xl:gap-2 flex-shrink-0 md:min-w-0">
+            <div className="h-8 w-px bg-amber-200/15 hidden xl:block" />
+            <DevCardHand
+              state={gameState}
+              myPlayerId={viewerPlayerId}
+              onPlayDevCard={(type) => setDevCardModal(type)}
+            />
+          </div>
         </div>
 
-        {/* Middle group: Dev Cards */}
-        <div className="flex items-center gap-1.5 xl:gap-2 min-w-0">
-          <div className="h-8 w-px bg-amber-200/15 hidden xl:block" />
-          <DevCardHand
-            state={gameState}
-            myPlayerId={viewerPlayerId}
-            onPlayDevCard={(type) => setDevCardModal(type)}
-          />
-        </div>
+        {/* Mobile Row 2 / Desktop Right: Trade (mobile) + Build Menu + Dice + End Turn / Pass */}
+        <div className="flex items-center justify-between md:justify-end gap-1 md:gap-1.5 xl:gap-2 w-full md:w-auto flex-shrink-0 md:order-2">
+          {/* Mobile Trade button sits in Row 2 */}
+          <div className="md:hidden flex-shrink-0">
+            <TradePanel
+              state={gameState}
+              myPlayerId={viewerPlayerId}
+              onDispatch={sendAction}
+            />
+          </div>
 
-        {/* Right group: Build Menu + Dice + End Turn / Pass */}
-        <div className="flex items-center gap-1.5 xl:gap-2 flex-shrink-0">
           <div className="h-8 w-px bg-amber-200/15 hidden md:block" />
           <BuildMenu
             state={gameState}
@@ -902,7 +972,7 @@ export default function App() {
             onSetPlacementMode={setPlacementMode}
             placementMode={placementMode}
           />
-          <div className="h-8 w-px bg-amber-200/15" />
+          <div className="h-8 w-px bg-amber-200/15 hidden md:block" />
           <DiceDisplay
             state={gameState}
             myPlayerId={viewerPlayerId}
@@ -912,18 +982,22 @@ export default function App() {
             <button
               type="button"
               onClick={() => sendAction({ type: "END_TURN" })}
-              className="px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-2xl bg-red-600/90 hover:bg-red-500 text-white font-outfit font-black text-[11px] xl:text-xs uppercase tracking-wider border border-red-400/40 shadow-lg shadow-red-950/50 transition-all whitespace-nowrap"
+              title={t("build.endTurn")}
+              className="px-2 md:px-2.5 xl:px-3.5 py-2 xl:py-2.5 min-h-[42px] md:min-h-0 rounded-xl md:rounded-2xl bg-red-600/90 hover:bg-red-500 text-white font-outfit font-black text-[11px] xl:text-xs uppercase tracking-wider border border-red-400/40 shadow-lg shadow-red-950/50 transition-all whitespace-nowrap flex-shrink-0"
             >
-              {t("build.endTurn")}
+              <span className="md:hidden">{t("build.endTurnShort")}</span>
+              <span className="hidden md:inline">{t("build.endTurn")}</span>
             </button>
           )}
           {canPassSpecial && (
             <button
               type="button"
               onClick={() => sendAction({ type: "PASS_SPECIAL_BUILD" })}
-              className="px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-outfit font-black text-[11px] xl:text-xs uppercase tracking-wider border border-amber-200/50 shadow-lg transition-all whitespace-nowrap"
+              title={t("build.passSpecial")}
+              className="px-2 md:px-2.5 xl:px-3.5 py-2 xl:py-2.5 min-h-[42px] md:min-h-0 rounded-xl md:rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-outfit font-black text-[11px] xl:text-xs uppercase tracking-wider border border-amber-200/50 shadow-lg transition-all whitespace-nowrap flex-shrink-0"
             >
-              {t("build.passSpecial")}
+              <span className="md:hidden">{t("build.passSpecialShort")}</span>
+              <span className="hidden md:inline">{t("build.passSpecial")}</span>
             </button>
           )}
         </div>

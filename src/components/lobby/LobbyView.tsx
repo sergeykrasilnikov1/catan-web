@@ -341,13 +341,13 @@ export function LobbyView({
   }, [activePreviewBoard, expConfig.bankPerResource, boardLayout, effectiveVp, expansionMode, gameMode, botSpeedMs]);
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden w-full relative flex flex-col overflow-x-hidden">
+    <div className="min-h-dvh-screen lg:h-[100dvh] lg:overflow-hidden w-full relative flex flex-col overflow-x-hidden pt-[max(0px,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="ocean-bg" />
       <div className="ocean-wave opacity-60" style={{ animationDelay: "-2s" }} />
       <div className="ocean-wave opacity-35" style={{ animationDelay: "-11s" }} />
 
       {/* Top Header */}
-      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-1.5 flex items-center justify-between gap-4 z-10 flex-shrink-0">
+      <header className="w-full max-w-7xl mx-auto px-3 py-2.5 sm:px-6 sm:pt-3 sm:pb-1.5 flex items-center justify-between gap-2 sm:gap-4 z-10 flex-shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-900/40 flex-shrink-0 border border-amber-200/50">
             <Compass size={20} className="text-slate-950" strokeWidth={2.5} />
@@ -376,9 +376,9 @@ export function LobbyView({
       </header>
 
       {/* Main Two-Column Lobby */}
-      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row gap-4 items-stretch z-10">
+      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-3 py-2 sm:px-6 sm:py-3 flex flex-col lg:flex-row gap-3 sm:gap-4 items-stretch z-10">
         {/* Left: Setup Panel */}
-        <section className="w-full lg:w-[440px] xl:w-[470px] flex-shrink-0 glass-dark rounded-3xl p-4 sm:p-5 flex flex-col gap-3 min-h-0 lg:overflow-y-auto slim-scroll">
+        <section className="w-full lg:w-[440px] xl:w-[470px] flex-shrink-0 glass-dark rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-col gap-3 min-h-0 lg:overflow-y-auto slim-scroll">
           {/* Game Mode Toggle (hidden when already inside an online room) */}
           {!isInOnlineRoom && (
             <div>
@@ -460,7 +460,7 @@ export function LobbyView({
                   onChange={(e) => persistNickname(e.target.value)}
                   maxLength={MAX_PLAYER_NAME_LENGTH}
                   placeholder={t("lobby.online.nicknamePlaceholder")}
-                  className="w-full rounded-xl bg-slate-950/65 border border-amber-200/20 focus:border-amber-300/60 px-3.5 py-2.5 text-sm font-semibold text-amber-50 placeholder-amber-100/30 focus:outline-none transition-colors"
+                  className="w-full rounded-xl bg-slate-950/65 border border-amber-200/20 focus:border-amber-300/60 px-3.5 py-2.5 text-base sm:text-sm font-semibold text-amber-50 placeholder-amber-100/30 focus:outline-none transition-colors"
                 />
               </div>
 
@@ -547,7 +547,7 @@ export function LobbyView({
                     {t("lobby.online.joinDesc")}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <input
                     type="text"
                     value={joinCode}
@@ -558,7 +558,7 @@ export function LobbyView({
                     }
                     maxLength={ROOM_CODE_LENGTH}
                     placeholder={t("lobby.online.codePlaceholder")}
-                    className="w-[126px] flex-shrink-0 rounded-xl bg-slate-900/90 border border-amber-200/25 focus:border-sky-400/70 px-3 py-2.5 font-mono font-black text-sm tracking-[0.2em] text-center uppercase text-amber-200 placeholder-amber-100/25 focus:outline-none"
+                    className="w-full sm:w-[126px] flex-shrink-0 rounded-xl bg-slate-900/90 border border-amber-200/25 focus:border-sky-400/70 px-3 py-2.5 font-mono font-black text-base sm:text-sm tracking-[0.2em] text-center uppercase text-amber-200 placeholder-amber-100/25 focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -719,7 +719,7 @@ export function LobbyView({
                     }
                     maxLength={16}
                     placeholder={t("lobby.playerNamePlaceholder")}
-                    className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-amber-50 placeholder-amber-100/30 focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-semibold text-amber-50 placeholder-amber-100/30 focus:outline-none"
                   />
 
                   {/* Role / difficulty selector */}
@@ -791,9 +791,9 @@ export function LobbyView({
         </section>
 
         {/* Right: Live SVG Board Preview */}
-        <section className="flex-1 min-w-0 min-h-0 glass-dark rounded-3xl p-4 flex flex-col gap-2.5">
+        <section className="flex-1 min-w-0 min-h-0 glass-dark rounded-2xl sm:rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap flex-shrink-0">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
               <span className="font-outfit font-bold text-sm text-amber-50">
                 {t("lobby.preview")}
               </span>
@@ -810,7 +810,7 @@ export function LobbyView({
                 onClick={() =>
                   isInOnlineRoom ? shuffleOnlineBoard() : onShuffleBoard(expansionMode)
                 }
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-50 border border-amber-200/25 text-xs font-bold transition-all active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-50 border border-amber-200/25 text-xs font-bold transition-all active:scale-95"
               >
                 <Shuffle size={14} />
                 {t("lobby.shuffleBoard")}
@@ -818,7 +818,7 @@ export function LobbyView({
             )}
           </div>
 
-          <div className="flex-1 min-h-[300px] lg:min-h-0 flex items-center justify-center rounded-2xl overflow-hidden bg-slate-950/35 border border-amber-200/10">
+          <div className="h-[320px] sm:h-[420px] lg:h-auto lg:flex-1 lg:min-h-0 flex items-center justify-center rounded-2xl overflow-hidden bg-slate-950/35 border border-amber-200/10">
             {previewGameState && (
               <HexBoard
                 gameState={previewGameState}

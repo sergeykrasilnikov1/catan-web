@@ -138,7 +138,7 @@ export function DevCardModal({
               {t("dev.monopoly")}
             </h2>
             <p className="text-sm text-amber-100/75 mb-5">{t("dev.monopoly.desc")}</p>
-            <div className="grid grid-cols-5 gap-2 mb-6">
+            <div className="grid grid-cols-5 gap-1 sm:gap-2 mb-5 sm:mb-6">
               {RESOURCE_TYPES.map((res) => {
                 const active = selectedResource === res;
                 return (
@@ -146,14 +146,14 @@ export function DevCardModal({
                     key={res}
                     type="button"
                     onClick={() => setSelectedResource(res)}
-                    className={`flex flex-col items-center gap-1.5 py-3 px-1 rounded-xl border transition-all ${
+                    className={`flex flex-col items-center gap-1 sm:gap-1.5 py-2.5 sm:py-3 px-0.5 sm:px-1 rounded-xl border transition-all min-w-0 ${
                       active
                         ? `${RESOURCE_COLORS[res]} ring-2 ring-amber-400 scale-105 shadow-lg`
                         : "bg-slate-900/60 border-white/10 text-amber-100/70 hover:bg-slate-800/80"
                     }`}
                   >
-                    <div className="scale-90">{RESOURCE_ICONS[res]}</div>
-                    <span className="text-[10px] font-bold leading-tight">{t(`res.${res}`)}</span>
+                    <div className="scale-[0.82] sm:scale-90">{RESOURCE_ICONS[res]}</div>
+                    <span className="text-[9px] sm:text-[10px] font-bold leading-tight truncate max-w-full">{t(`res.${res}`)}</span>
                   </button>
                 );
               })}
@@ -197,7 +197,7 @@ export function DevCardModal({
                 {t("dev.year_of_plenty.bankEmpty")}
               </div>
             )}
-            <div className="grid grid-cols-5 gap-2 mb-3">
+            <div className="grid grid-cols-5 gap-1 sm:gap-2 mb-3">
               {RESOURCE_TYPES.map((res) => {
                 const count = selectedResources.filter((r) => r === res).length;
                 const bankAvail = Math.max(0, state.bank[res] ?? 0);
@@ -208,14 +208,14 @@ export function DevCardModal({
                     type="button"
                     disabled={totalBankAvailable < 2 || (!canPick && count === 0)}
                     onClick={() => toggleResource2(res)}
-                    className={`relative flex flex-col items-center gap-1.5 py-3 px-1 rounded-xl border transition-all ${
+                    className={`relative flex flex-col items-center gap-1 sm:gap-1.5 py-2.5 sm:py-3 px-0.5 sm:px-1 rounded-xl border transition-all min-w-0 ${
                       count > 0
                         ? `${RESOURCE_COLORS[res]} ring-2 ring-emerald-400 scale-105`
                         : "bg-slate-900/60 border-white/10 text-amber-100/70 hover:bg-slate-800/80 disabled:opacity-30"
                     }`}
                   >
-                    <div className="scale-90">{RESOURCE_ICONS[res]}</div>
-                    <span className="text-[10px] font-bold leading-tight">{t(`res.${res}`)}</span>
+                    <div className="scale-[0.82] sm:scale-90">{RESOURCE_ICONS[res]}</div>
+                    <span className="text-[9px] sm:text-[10px] font-bold leading-tight truncate max-w-full">{t(`res.${res}`)}</span>
                     <span className="text-[9px] font-mono opacity-60">({bankAvail})</span>
                     {count > 0 && (
                       <span className="absolute -top-2 -right-2 w-5 h-5 bg-emerald-400 text-slate-950 rounded-full text-xs font-black flex items-center justify-center shadow">
@@ -279,13 +279,13 @@ export function DevCardModal({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       onClick={onClose}
     >
       <motion.div
-        className="glass-panel rounded-3xl p-6 max-w-md w-full relative"
+        className="glass-panel rounded-3xl p-4 sm:p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto slim-scroll relative"
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
