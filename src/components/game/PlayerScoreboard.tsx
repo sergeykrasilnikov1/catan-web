@@ -1,83 +1,210 @@
-import React from "react";
-import { GameState } from "../../lib/types";
-import { Crown, Activity, Users, Package, Layers } from "lucide-react";
+import React, { useMemo } from "react";
+import {
+  Crown,
+  Users,
+  Package,
+  Layers,
+  Shield,
+  Route,
+  Bot,
+  Loader2,
+  WifiOff,
+} from "lucide-react";
+import { GameState } from "@/lib/types";
+import { calculateLongestRoad } from "@/lib/game-logic/roads";
+import { getPlayerDevCardCount, getPlayerResourceCount } from "@/lib/sanitize";
+import { useI18n } from "@/i18n";
 
 interface Props {
-    state: GameState;
-    myPlayerId: string;
+  state: GameState;
+  myPlayerId: string;
+  activeBotId?: string | null;
 }
 
-export function PlayerScoreboard({ state, myPlayerId }: Props) {
+export function PlayerScoreboard({ state, myPlayerId, activeBotId }: Props) {
+  const { t } = useI18n();
+  const compact = state.players.length >= 5;
 
-    return (
-        <div className="glass-dark rounded-2xl p-3 shadow-xl border border-white/5 flex flex-col gap-2">
-            <div className="flex items-center gap-2 mb-2 px-1">
-                <Users size={16} className="text-blue-400" />
-                <h2 className="font-outfit font-black text-white/40 text-[10px] uppercase tracking-widest">Participants</h2>
-            </div>
+  const roadLengths = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const p of state.players) {
+      map[p.id] = calculateLongestRoad(p.id, state.edges, state.vertices);
+    }
+    return map;
+  }, [state.players, state.edges, state.vertices]);
 
-            <div className={`flex flex-col gap-2 ${state.players.length > 5 ? "max-h-[45vh] overflow-y-auto pr-1" : ""}`}>
-                {state.players.map(p => {
-                    const isMe = p.id === myPlayerId;
-                    const isCurrent = state.currentPlayerId === p.id;
-                    const isSpecialBuilder = state.phase === "special_building" && 
-                        state.specialBuildPhaseActive && 
-                        state.specialBuildOrder[state.specialBuildIndex] === p.id;
-                    const resCount = 'resourceCount' in p.resources
-                        ? (p.resources as { resourceCount: number }).resourceCount
-                        : Object.values(p.resources).reduce((sum, val) => sum + ((val as number) || 0), 0);
-
-                    const devCount = 'devCardCount' in p.devCards
-                        ? (p.devCards as { devCardCount: number }).devCardCount
-                        : p.devCards.length;
-
-                    let vp = p.settlementsBuilt + p.citiesBuilt * 2;
-                    if (p.hasLongestRoad) vp += 2;
-                    if (p.hasLargestArmy) vp += 2;
-
-                    return (
-                        <div
-                            key={p.id}
-                            id={`scoreboard-player-${p.id}`}
-                            className={`flex flex-col ${state.players.length > 5 ? "p-2" : "p-3"} rounded-xl border transition-all duration-300 ${isSpecialBuilder
-                                ? "border-amber-500 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.2)] scale-[1.02]"
-                                : isCurrent
-                                ? "border-green-500 bg-green-500/10 shadow-[0_0_15px_rgba(34,197,94,0.2)] scale-[1.02]"
-                                : "border-white/5 bg-white/5"
-                                }`}
-                        >
-                            <div className="flex items-center justify-between mb-3">
-                                <div className="flex items-center gap-2 overflow-hidden">
-                                    <div
-                                        className="w-4 h-4 rounded-full flex-shrink-0 border border-white/20"
-                                        style={{ backgroundColor: p.color }}
-                                    />
-                                    <span className={`font-outfit font-black text-[14px] truncate tracking-tight ${isMe ? "text-blue-400" : "text-white/90"}`}>
-                                        {p.name} {isMe && <span className="text-[9px] opacity-60 ml-2">YOU</span>}
-                                    </span>
-                                </div>
-                                {isSpecialBuilder && <Activity size={14} className="text-amber-400 animate-pulse flex-shrink-0" />}
-                                {isCurrent && !isSpecialBuilder && <Activity size={14} className="text-green-400 animate-pulse flex-shrink-0" />}
-                            </div>
-
-                            <div className={`flex items-center gap-3 ${state.players.length > 5 ? "mt-1" : "mt-1.5"}`}>
-                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-yellow-500/10 border border-yellow-500/20" title="Victory Points">
-                                    <Crown size={state.players.length > 5 ? 14 : 18} className="text-yellow-400" />
-                                    <span className={`${state.players.length > 5 ? "text-[13px]" : "text-[16px]"} font-black text-yellow-100 font-mono leading-none`}>{vp}</span>
-                                </div>
-                                <div id={`scoreboard-res-${p.id}`} className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/20" title="Resources">
-                                    <Package size={state.players.length > 5 ? 14 : 18} className="text-blue-400" />
-                                    <span className={`${state.players.length > 5 ? "text-[13px]" : "text-[16px]"} font-black text-blue-100 font-mono leading-none`}>{resCount}</span>
-                                </div>
-                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/20" title="Development Cards">
-                                    <Layers size={state.players.length > 5 ? 14 : 18} className="text-purple-400" />
-                                    <span className={`${state.players.length > 5 ? "text-[13px]" : "text-[16px]"} font-black text-purple-100 font-mono leading-none`}>{devCount}</span>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+  return (
+    <div className="glass-dark rounded-2xl p-2.5 flex flex-col gap-1.5">
+      <div className="flex items-center justify-between px-1 mb-0.5">
+        <div className="flex items-center gap-1.5">
+          <Users size={13} className="text-amber-300" />
+          <h2 className="font-outfit font-black text-amber-200/70 text-[10px] uppercase tracking-widest">
+            {t("hud.players")}
+          </h2>
         </div>
-    );
+        <span className="text-[10px] font-mono font-bold text-amber-300/80">
+          {t("common.vpTarget", { n: state.settings.victoryPoints })}
+        </span>
+      </div>
+
+      <div className={`flex flex-col gap-1.5 ${compact ? "max-h-[250px] overflow-y-auto slim-scroll pr-0.5" : ""}`}>
+        {state.players.map((p) => {
+          const isMe = p.id === myPlayerId;
+          const isSpecialBuilder =
+            state.phase === "special_building" &&
+            state.specialBuildPhaseActive &&
+            state.specialBuildOrder[state.specialBuildIndex] === p.id;
+          const isCurrent =
+            state.phase !== "special_building" && state.currentPlayerId === p.id;
+          const isBotThinking = activeBotId === p.id;
+          const needsDiscard =
+            state.phase === "discard" && state.pendingDiscarders.includes(p.id);
+
+          const resCount = getPlayerResourceCount(p);
+          const devCount = getPlayerDevCardCount(p);
+          const isOffline = !p.isConnected && !p.isBot;
+          const hiddenVpCards = isMe
+            ? p.devCards.filter((c) => c === "victory_point").length
+            : 0;
+          const publicVp =
+            p.settlementsBuilt +
+            p.citiesBuilt * 2 +
+            (p.hasLongestRoad ? 2 : 0) +
+            (p.hasLargestArmy ? 2 : 0);
+          const roadLen = roadLengths[p.id] ?? 0;
+
+          return (
+            <div
+              key={p.id}
+              id={`scoreboard-player-${p.id}`}
+              className={`rounded-xl border transition-all duration-200 ${
+                compact ? "px-2 py-1.5" : "px-2.5 py-2"
+              } ${
+                isSpecialBuilder
+                  ? "border-amber-400/80 bg-amber-500/15 shadow-[0_0_16px_rgba(245,158,11,0.2)]"
+                  : isCurrent
+                  ? "border-emerald-400/75 bg-emerald-500/12 shadow-[0_0_16px_rgba(16,185,129,0.18)]"
+                  : needsDiscard
+                  ? "border-red-400/60 bg-red-500/10"
+                  : "border-white/8 bg-slate-950/40"
+              }`}
+            >
+              {/* Row 1: Color, Name, Badges */}
+              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="w-3 h-3 rounded-full flex-shrink-0 border border-white/40 shadow-sm"
+                    style={{ backgroundColor: p.color }}
+                  />
+                  <span
+                    className={`font-outfit font-bold text-[13px] truncate leading-none ${
+                      isMe ? "text-amber-200" : "text-amber-50"
+                    }`}
+                  >
+                    {p.name}
+                  </span>
+                  {isMe && (
+                    <span className="text-[8px] font-black uppercase px-1 py-px rounded bg-amber-400/20 text-amber-300 border border-amber-300/30 flex-shrink-0">
+                      {t("common.you")}
+                    </span>
+                  )}
+                  {p.isBot && (
+                    <span
+                      className="text-[8px] font-black uppercase px-1 py-px rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/25 inline-flex items-center gap-0.5 flex-shrink-0"
+                      title={p.botDifficulty ? t(`lobby.diff.${p.botDifficulty}`) : undefined}
+                    >
+                      <Bot size={8} />
+                      {t("common.bot")}
+                    </span>
+                  )}
+                  {isOffline && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[8px] font-black uppercase px-1 py-px rounded bg-red-500/15 text-red-300 border border-red-400/25 flex-shrink-0"
+                      title={t("lobby.online.offline")}
+                    >
+                      <WifiOff size={8} />
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {isBotThinking && (
+                    <Loader2 size={12} className="text-indigo-300 animate-spin" />
+                  )}
+                  <div
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/30 text-amber-200 font-mono font-black text-xs leading-none"
+                    title={t("common.vp")}
+                  >
+                    <Crown size={10} className="text-amber-300" />
+                    {publicVp + hiddenVpCards}
+                    {hiddenVpCards > 0 && (
+                      <span className="text-[8px] text-amber-300/70 ml-0.5">*</span>
+                    )}
+                </div>
+                </div>
+              </div>
+
+              {/* Row 2: Stats + achievements */}
+              <div className="flex items-center justify-between gap-1 text-[10px] font-mono">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    id={`scoreboard-res-${p.id}`}
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/12 border ${
+                      resCount > 7
+                        ? "border-red-400/40 text-red-200"
+                        : "border-sky-400/20 text-sky-200"
+                    }`}
+                    title={t("hud.resources")}
+                  >
+                    <Package size={10} />
+                    {resCount}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-500/12 border border-purple-400/20 text-purple-200"
+                    title={t("hud.devCards")}
+                  >
+                    <Layers size={10} />
+                    {devCount}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-amber-100/75"
+                    title={t("hud.knights")}
+                  >
+                    <Shield size={9} />
+                    {p.knightsPlayed}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-amber-100/75"
+                    title={t("hud.roadLength")}
+                  >
+                    <Route size={9} />
+                    {roadLen}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {p.hasLongestRoad && (
+                    <span
+                      className="px-1 py-px rounded bg-amber-500/25 border border-amber-300/40 text-amber-200 text-[8px] font-black uppercase leading-none"
+                      title={t("hud.longestRoad")}
+                    >
+                      {t("hud.longestRoadShort")}
+                    </span>
+                  )}
+                  {p.hasLargestArmy && (
+                    <span
+                      className="px-1 py-px rounded bg-purple-500/25 border border-purple-300/40 text-purple-200 text-[8px] font-black uppercase leading-none"
+                      title={t("hud.largestArmy")}
+                    >
+                      {t("hud.largestArmyShort")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }

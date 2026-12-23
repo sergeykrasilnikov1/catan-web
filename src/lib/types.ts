@@ -59,6 +59,8 @@ export interface Player {
   isHost: boolean;
   isBot?: boolean;
   botDifficulty?: "easy" | "normal" | "hard";
+  hiddenResourceCount?: number;
+  hiddenDevCardCount?: number;
 }
 
 export interface TradeOffer {
@@ -80,7 +82,7 @@ export interface GameSettings {
   maritimeOnly: boolean;
   turnTimerSeconds: number | null;
   expansionMode: "base" | "5-6" | "7-8";
-  gameMode?: "solo" | "hotseat";
+  gameMode?: "solo" | "hotseat" | "online";
   botSpeedMs?: number;
 }
 

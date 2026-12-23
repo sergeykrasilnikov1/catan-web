@@ -1,329 +1,451 @@
-import React, { useState, useEffect, useRef } from "react";
-import { GameState, ResourceBundle, ResourceInput, ResourceType, GameAction, TradeOffer } from "../../lib/types";
-import { getHarborRates } from "../../lib/game-logic/resources";
-import { TreePine, BrickWall, Cloud, Wheat, Mountain, Minus, X, ArrowLeftRight, Building2, Users, RefreshCw } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeftRight,
+  Building2,
+  Minus,
+  RefreshCw,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  GameAction,
+  GameState,
+  RESOURCE_TYPES,
+  ResourceInput,
+  ResourceType,
+  TradeOffer,
+} from "@/lib/types";
+import { getHarborRates } from "@/lib/game-logic/resources";
+import { useI18n } from "@/i18n";
+import { RESOURCE_COLORS, RESOURCE_ICONS } from "@/components/game/ResourceHand";
 
 interface Props {
-    state: GameState;
-    myPlayerId: string;
-    onDispatch: (action: GameAction) => void;
+  state: GameState;
+  myPlayerId: string;
+  onDispatch: (action: GameAction) => void;
 }
 
-const RESOURCES: ResourceType[] = ["wood", "brick", "wool", "wheat", "ore"];
+const EMPTY_COUNTS = (): Record<ResourceType, number> => ({
+  wood: 0,
+  brick: 0,
+  wool: 0,
+  wheat: 0,
+  ore: 0,
+});
 
-const ICON_MAP: Record<ResourceType, React.ReactNode> = {
-    wood: <TreePine size={18} className="text-emerald-400" />,
-    brick: <BrickWall size={18} className="text-[#eb6640]" />,
-    wool: <Cloud size={18} className="text-lime-400" />,
-    wheat: <Wheat size={18} className="text-amber-300" />,
-    ore: <Mountain size={18} className="text-slate-400" />,
-};
-
-const ICON_MAP_SM: Record<ResourceType, React.ReactNode> = {
-    wood: <TreePine size={13} className="text-emerald-400" />,
-    brick: <BrickWall size={13} className="text-[#eb6640]" />,
-    wool: <Cloud size={13} className="text-lime-400" />,
-    wheat: <Wheat size={13} className="text-amber-300" />,
-    ore: <Mountain size={13} className="text-slate-400" />,
-};
-
-const EMPTY_COUNTS = (): Record<ResourceType, number> => ({ wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 });
-
-function ResourceCard({
-    res, count, onClick, onDec, disabled, isError,
+function TradeSlot({
+  res,
+  count,
+  onInc,
+  onDec,
+  disabled,
+  isError,
+  badge,
+  label,
 }: {
-    res: ResourceType; count: number; onClick: () => void; onDec: () => void; disabled: boolean; isError?: boolean;
+  res: ResourceType;
+  count: number;
+  onInc: () => void;
+  onDec: () => void;
+  disabled: boolean;
+  isError?: boolean;
+  badge?: string;
+  label: string;
 }) {
-    return (
-        <button
-            onClick={onClick}
-            disabled={disabled}
-            className={`relative flex-1 flex flex-col items-center justify-center py-3 rounded-xl border transition-all duration-150 select-none min-w-0 ${count > 0
-                ? isError
-                    ? "bg-red-500/20 border-red-500/70"
-                    : "bg-blue-500/10 border-blue-500/40"
-                : "bg-white/5 border-white/10 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed"
-                }`}
-        >
-            {ICON_MAP[res]}
+  return (
+    <button
+      type="button"
+      onClick={onInc}
+      disabled={disabled}
+      title={label}
+      className={`relative flex-1 flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition-all select-none min-w-0 ${
+        count > 0
+          ? isError
+            ? "bg-red-500/25 border-red-400/70"
+            : `${RESOURCE_COLORS[res]} ring-1 ring-amber-300/60`
+          : "bg-slate-950/50 border-white/10 hover:border-amber-200/35 hover:bg-slate-900/80 disabled:opacity-30 disabled:cursor-not-allowed"
+      }`}
+    >
+      {badge && (
+        <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-px rounded bg-sky-600 text-[9px] font-black text-white leading-none shadow whitespace-nowrap">
+          {badge}
+        </span>
+      )}
+      <div className="scale-[0.82]">{RESOURCE_ICONS[res]}</div>
+      <span className="text-[9px] font-bold text-amber-100/75 leading-none mt-1 truncate max-w-full">
+        {label}
+      </span>
 
-            {count > 0 && (
-                <>
-                    <div className={`absolute top-0.5 left-1 text-[11px] font-black leading-tight ${isError ? "text-red-400" : "text-blue-300"}`}>
-                        {count}
-                    </div>
-                    <div
-                        onClick={(e) => { e.stopPropagation(); onDec(); }}
-                        className="absolute top-0 right-0 p-1 hover:bg-white/20 rounded-bl-lg transition-colors cursor-pointer"
-                    >
-                        <Minus size={9} className="text-white/50" strokeWidth={3} />
-                    </div>
-                </>
-            )}
-        </button>
-    );
+      {count > 0 && (
+        <>
+          <span
+            className={`absolute top-0.5 left-1 text-[11px] font-mono font-black leading-tight ${
+              isError ? "text-red-300" : "text-white"
+            }`}
+          >
+            {count}
+          </span>
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDec();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.stopPropagation();
+                onDec();
+              }
+            }}
+            className="absolute top-0 right-0 p-1 hover:bg-white/20 rounded-bl-lg rounded-tr-xl transition-colors cursor-pointer"
+          >
+            <Minus size={10} className="text-white" strokeWidth={3} />
+          </span>
+        </>
+      )}
+    </button>
+  );
 }
 
-function IncomingOfferBanner({ offer, myId, players, onDispatch }: {
-    offer: TradeOffer; myId: string; players: GameState["players"]; onDispatch: (a: GameAction) => void;
+function IncomingOfferCard({
+  offer,
+  myId,
+  players,
+  onDispatch,
+}: {
+  offer: TradeOffer;
+  myId: string;
+  players: GameState["players"];
+  onDispatch: (a: GameAction) => void;
 }) {
-    const isMyOffer = offer.fromPlayerId === myId;
-    const offerorName = players.find(p => p.id === offer.fromPlayerId)?.name ?? "?";
+  const { t } = useI18n();
+  const isMyOffer = offer.fromPlayerId === myId;
+  const offeror = players.find((p) => p.id === offer.fromPlayerId);
+  const offerorName = offeror?.name ?? "?";
 
-    const renderBundle = (bundle: ResourceInput) =>
-        Object.entries(bundle).filter(([, v]) => (v || 0) > 0).map(([res, amt]) => (
-            <span key={res} className="flex items-center gap-0.5">
-                {ICON_MAP_SM[res as ResourceType]}
-                <span className="font-black text-white/80 text-[11px]">{amt}</span>
-            </span>
-        ));
+  const renderBundle = (bundle: ResourceInput) =>
+    (Object.entries(bundle) as [ResourceType, number][])
+      .filter(([, v]) => (v || 0) > 0)
+      .map(([res, amt]) => (
+        <span
+          key={res}
+          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg border text-[11px] font-mono font-bold ${RESOURCE_COLORS[res]}`}
+        >
+          <span className="scale-[0.65] -mx-1">{RESOURCE_ICONS[res]}</span>
+          {amt}
+        </span>
+      ));
 
-    return (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-2.5 flex flex-col gap-2 mb-2">
-            <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">
-                    {isMyOffer ? "Waiting for response…" : `Trade from ${offerorName}`}
-                </span>
-                {isMyOffer ? (
-                    <button
-                        onClick={() => onDispatch({ type: "CANCEL_TRADE" })}
-                        className="flex items-center gap-1 text-[9px] text-white/40 hover:text-white uppercase font-black"
-                    >
-                        <X size={9} /> Cancel
-                    </button>
-                ) : (
-                    <button
-                        onClick={() => onDispatch({ type: "REJECT_TRADE", offerId: offer.id })}
-                        className="flex items-center gap-1 text-[9px] text-red-400/70 hover:text-red-300 uppercase font-black"
-                    >
-                        <X size={9} /> Decline
-                    </button>
-                )}
-            </div>
-            <div className="flex items-center gap-2">
-                <div className="flex gap-1.5 flex-wrap">{renderBundle(offer.offer)}</div>
-                <ArrowLeftRight size={11} className="text-white/30 flex-shrink-0" />
-                <div className="flex gap-1.5 flex-wrap">{renderBundle(offer.request)}</div>
-            </div>
-            {!isMyOffer && (
-                <button
-                    onClick={() => onDispatch({ type: "ACCEPT_TRADE", offerId: offer.id })}
-                    className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-black text-[10px] text-white tracking-wider transition-colors"
-                >
-                    ACCEPT
-                </button>
-            )}
+  return (
+    <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-black text-amber-200 uppercase tracking-wider truncate">
+          {isMyOffer
+            ? t("trade.waitingResponse")
+            : t("trade.offerFrom", { name: offerorName })}
+        </span>
+        {isMyOffer ? (
+          <button
+            type="button"
+            onClick={() => onDispatch({ type: "CANCEL_TRADE" })}
+            className="inline-flex items-center gap-0.5 text-[10px] text-amber-100/60 hover:text-white uppercase font-black"
+          >
+            <X size={11} /> {t("trade.cancelOffer")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onDispatch({ type: "REJECT_TRADE", offerId: offer.id })}
+            className="inline-flex items-center gap-0.5 text-[10px] text-red-300 hover:text-red-200 uppercase font-black"
+          >
+            <X size={11} /> {t("trade.decline")}
+          </button>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex gap-1 flex-wrap">{renderBundle(offer.offer)}</div>
+        <ArrowLeftRight size={13} className="text-amber-200/60 flex-shrink-0" />
+        <div className="flex gap-1 flex-wrap">{renderBundle(offer.request)}</div>
+      </div>
+
+      {!isMyOffer && (
+        <div className="grid grid-cols-2 gap-2 mt-0.5">
+          <button
+            type="button"
+            onClick={() => onDispatch({ type: "ACCEPT_TRADE", offerId: offer.id })}
+            className="py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-black text-[11px] text-white uppercase tracking-wider transition-colors"
+          >
+            {t("trade.accept")}
+          </button>
+          <button
+            type="button"
+            onClick={() => onDispatch({ type: "REJECT_TRADE", offerId: offer.id })}
+            className="py-1.5 bg-red-600/30 hover:bg-red-600/50 border border-red-400/30 rounded-xl font-black text-[11px] text-red-100 uppercase tracking-wider transition-colors"
+          >
+            {t("trade.decline")}
+          </button>
         </div>
-    );
+      )}
+    </div>
+  );
 }
 
 export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
-    const isMyTurn = state.currentPlayerId === myPlayerId && state.phase === "action";
-    const [open, setOpen] = useState(false);
-    const [giveCounts, setGiveCounts] = useState(EMPTY_COUNTS);
-    const [getCounts, setGetCounts] = useState(EMPTY_COUNTS);
-    const popupRef = useRef<HTMLDivElement>(null);
+  const { t } = useI18n();
+  const isMyTurn = state.currentPlayerId === myPlayerId && state.phase === "action";
+  const [open, setOpen] = useState(false);
+  const [giveCounts, setGiveCounts] = useState(EMPTY_COUNTS);
+  const [getCounts, setGetCounts] = useState(EMPTY_COUNTS);
+  const popupRef = useRef<HTMLDivElement>(null);
 
-    // Close on outside click
-    useEffect(() => {
-        if (!open) return;
-        const handler = (e: MouseEvent) => {
-            if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
-                setOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", handler);
-        return () => document.removeEventListener("mousedown", handler);
-    }, [open]);
-
-    // Auto-open popup when someone else sends a trade offer
-    useEffect(() => {
-        if (state.pendingTradeOffer && state.pendingTradeOffer.fromPlayerId !== myPlayerId) {
-            setOpen(true);
-        }
-    }, [state.pendingTradeOffer, myPlayerId]);
-
-    const me = state.players.find(p => p.id === myPlayerId);
-    if (!me) return null;
-
-    const rates = getHarborRates(myPlayerId, state.vertices);
-
-    const handleClear = () => {
-        setGiveCounts(EMPTY_COUNTS());
-        setGetCounts(EMPTY_COUNTS());
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
     };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
 
-    const incGive = (res: ResourceType) => setGiveCounts(p => ({ ...p, [res]: (p[res] || 0) + 1 }));
-    const decGive = (res: ResourceType) => setGiveCounts(p => ({ ...p, [res]: Math.max(0, (p[res] || 0) - 1) }));
-    const incGet = (res: ResourceType) => setGetCounts(p => ({ ...p, [res]: (p[res] || 0) + 1 }));
-    const decGet = (res: ResourceType) => setGetCounts(p => ({ ...p, [res]: Math.max(0, (p[res] || 0) - 1) }));
-
-    // Bank validation
-    let bankEffectiveOffers = 0;
-    let canAffordGive = true;
-    for (const res of RESOURCES) {
-        const amt = giveCounts[res];
-        if (amt > 0) {
-            if ((me.resources[res] || 0) < amt) canAffordGive = false;
-            const rate = rates[res] || 4;
-            if (amt % rate === 0) bankEffectiveOffers += amt / rate;
-        }
+  // Auto-open when another player sends a trade offer
+  useEffect(() => {
+    if (
+      state.pendingTradeOffer &&
+      state.pendingTradeOffer.fromPlayerId !== myPlayerId
+    ) {
+      setOpen(true);
     }
-    const totalGetAmt = RESOURCES.reduce((s, r) => s + (getCounts[r] || 0), 0);
-    const hasGive = RESOURCES.some(r => giveCounts[r] > 0);
-    const hasGet = RESOURCES.some(r => getCounts[r] > 0);
-    const hasAnySelection = hasGive || hasGet;
+  }, [state.pendingTradeOffer, myPlayerId]);
 
-    const bankTradeValid = isMyTurn && canAffordGive && totalGetAmt > 0 && bankEffectiveOffers === totalGetAmt;
-    const playerTradeValid = isMyTurn && canAffordGive && hasGive && hasGet;
-    const canOfferToPlayers = state.players.filter(p => p.id !== myPlayerId).length > 0;
+  const me = state.players.find((p) => p.id === myPlayerId);
+  if (!me) return null;
 
-    const handleBankTrade = () => {
-        onDispatch({ type: "BANK_TRADE", offer: giveCounts, request: getCounts });
-        handleClear();
-    };
+  const rates = getHarborRates(myPlayerId, state.vertices);
 
-    const handleOfferTrade = () => {
-        onDispatch({ type: "OFFER_TRADE", offer: giveCounts, request: getCounts });
-        handleClear();
-    };
+  const handleClear = () => {
+    setGiveCounts(EMPTY_COUNTS());
+    setGetCounts(EMPTY_COUNTS());
+  };
 
-    const hasPendingOffer = !!state.pendingTradeOffer;
+  const incGive = (res: ResourceType) =>
+    setGiveCounts((p) => ({ ...p, [res]: (p[res] || 0) + 1 }));
+  const decGive = (res: ResourceType) =>
+    setGiveCounts((p) => ({ ...p, [res]: Math.max(0, (p[res] || 0) - 1) }));
+  const incGet = (res: ResourceType) =>
+    setGetCounts((p) => ({ ...p, [res]: (p[res] || 0) + 1 }));
+  const decGet = (res: ResourceType) =>
+    setGetCounts((p) => ({ ...p, [res]: Math.max(0, (p[res] || 0) - 1) }));
 
-    const triggerLabel = hasPendingOffer
-        ? state.pendingTradeOffer!.fromPlayerId === myPlayerId ? "Offer Sent" : "Trade Offer!"
-        : "Trade";
+  // Auto-validate exact harbor rates for Bank Trade
+  let bankEffectiveOffers = 0;
+  let bankExactMultiples = true;
+  let canAffordGive = true;
+  for (const res of RESOURCE_TYPES) {
+    const amt = giveCounts[res];
+    if (amt > 0) {
+      if ((me.resources[res] || 0) < amt) canAffordGive = false;
+      const rate = rates[res] || 4;
+      if (amt % rate === 0) {
+        bankEffectiveOffers += amt / rate;
+      } else {
+        bankExactMultiples = false;
+      }
+    }
+  }
+  const totalGetAmt = RESOURCE_TYPES.reduce((s, r) => s + (getCounts[r] || 0), 0);
+  const bankHasRequested = RESOURCE_TYPES.every(
+    (r) => (state.bank[r] ?? 0) >= (getCounts[r] || 0)
+  );
+  const hasGive = RESOURCE_TYPES.some((r) => giveCounts[r] > 0);
+  const hasGet = RESOURCE_TYPES.some((r) => getCounts[r] > 0);
+  const hasAnySelection = hasGive || hasGet;
 
-    return (
-        <>
-            {/* ── TRIGGER BUTTON (compact pill, sits beside hand) ── */}
-            <button
-                onClick={() => setOpen(o => !o)}
-                className={`relative flex flex-col items-center justify-center gap-1 w-16 h-14 rounded-2xl font-black transition-all duration-200 flex-shrink-0 border-2 ${open
-                    ? "bg-blue-600/40 border-blue-400 text-blue-200 shadow-lg shadow-blue-900/40"
-                    : hasPendingOffer
-                        ? "bg-amber-500/20 border-amber-400 text-amber-300 animate-pulse shadow-lg shadow-amber-900/30"
-                        : "bg-blue-900/30 border-blue-700/60 text-blue-400 hover:bg-blue-700/30 hover:border-blue-500 hover:text-blue-300"
-                    }`}
-            >
-                <RefreshCw size={15} />
-                <span className="text-[8px] tracking-widest uppercase leading-none">Trade</span>
-                {hasPendingOffer && (
-                    <span className="absolute top-1 right-1.5 w-2 h-2 bg-amber-400 rounded-full" />
-                )}
-            </button>
+  const bankTradeValid =
+    isMyTurn &&
+    canAffordGive &&
+    bankExactMultiples &&
+    bankHasRequested &&
+    totalGetAmt > 0 &&
+    bankEffectiveOffers === totalGetAmt;
+  const playerTradeValid = isMyTurn && canAffordGive && hasGive && hasGet;
+  const canOfferToPlayers = state.players.some((p) => p.id !== myPlayerId);
+  const hasPendingOffer = Boolean(state.pendingTradeOffer);
 
-            {/* ── FLOATING POPUP ── */}
-            {open && (
-                <div
-                    ref={popupRef}
-                    className="fixed left-4 bottom-40 z-50 w-[340px] glass-dark rounded-2xl shadow-2xl border border-white/10 p-4 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
-                    style={{ maxHeight: "calc(100vh - 200px)" }}
+  const handleBankTrade = () => {
+    if (!bankTradeValid) return;
+    onDispatch({ type: "BANK_TRADE", offer: giveCounts, request: getCounts });
+    handleClear();
+  };
+
+  const handleOfferTrade = () => {
+    if (!playerTradeValid || !canOfferToPlayers || hasPendingOffer) return;
+    onDispatch({ type: "OFFER_TRADE", offer: giveCounts, request: getCounts });
+    handleClear();
+  };
+
+  const triggerText = hasPendingOffer
+    ? state.pendingTradeOffer!.fromPlayerId === myPlayerId
+      ? t("trade.offerSent")
+      : t("trade.incoming")
+    : t("trade.button");
+
+  return (
+    <div className="relative flex-shrink-0" ref={popupRef}>
+      {/* Trigger Pill */}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`relative flex flex-col items-center justify-center gap-0.5 px-2 xl:px-3 py-1.5 min-w-[48px] xl:min-w-[60px] h-[46px] xl:h-[50px] rounded-xl font-outfit font-bold transition-all border ${
+          open
+            ? "bg-sky-500/25 border-sky-400 text-sky-100 shadow-lg"
+            : hasPendingOffer
+            ? "bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse"
+            : "bg-slate-900/75 border-amber-200/25 text-amber-100/85 hover:border-amber-300/55 hover:text-amber-50"
+        }`}
+      >
+        <RefreshCw size={14} />
+        <span className="text-[8px] xl:text-[9px] uppercase tracking-wider leading-none whitespace-nowrap">
+          {triggerText}
+        </span>
+        {hasPendingOffer && (
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border border-slate-950" />
+        )}
+      </button>
+
+      {/* Popover Panel (fixed so parent containers never clip it) */}
+      {open && (
+        <div
+          className="fixed left-2 sm:left-3 bottom-[80px] sm:bottom-[84px] z-[85] w-[calc(100vw-16px)] sm:w-[376px] bg-slate-950 border border-amber-200/35 rounded-3xl p-4 flex flex-col gap-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+          style={{ maxHeight: "calc(100vh - 140px)", overflowY: "auto" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-outfit font-black text-xs text-amber-200 uppercase tracking-wider">
+              {t("trade.title")}
+            </span>
+            <div className="flex items-center gap-2">
+              {hasAnySelection && (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="inline-flex items-center gap-0.5 text-[10px] text-amber-100/55 hover:text-amber-100 uppercase font-bold"
                 >
-                    {/* Header */}
-                    <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-black text-blue-400 uppercase tracking-widest">Bank / Player Trade</span>
-                        <div className="flex items-center gap-2">
-                            {hasAnySelection && (
-                                <button onClick={handleClear} className="flex items-center gap-1 text-[9px] text-white/40 hover:text-white uppercase font-black transition-colors">
-                                    <X size={9} /> Clear
-                                </button>
-                            )}
-                            <button onClick={() => setOpen(false)} className="text-white/30 hover:text-white transition-colors">
-                                <X size={14} />
-                            </button>
-                        </div>
-                    </div>
+                  <X size={11} /> {t("trade.clear")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="p-1 rounded-lg text-amber-100/50 hover:text-amber-100 hover:bg-white/10"
+                aria-label={t("common.close")}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </div>
 
-                    {/* Pending trade offer */}
-                    {state.pendingTradeOffer && (
-                        <IncomingOfferBanner
-                            offer={state.pendingTradeOffer}
-                            myId={myPlayerId}
-                            players={state.players}
-                            onDispatch={onDispatch}
-                        />
-                    )}
+          {state.pendingTradeOffer && (
+            <IncomingOfferCard
+              offer={state.pendingTradeOffer}
+              myId={myPlayerId}
+              players={state.players}
+              onDispatch={onDispatch}
+            />
+          )}
 
-                    {/* Give row */}
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-[9px] uppercase font-black text-white/40 px-0.5">Give</span>
-                        <div className="flex gap-1.5">
-                            {RESOURCES.map(res => (
-                                <ResourceCard
-                                    key={res}
-                                    res={res}
-                                    count={giveCounts[res]}
-                                    onClick={() => incGive(res)}
-                                    onDec={() => decGive(res)}
-                                    disabled={!isMyTurn}
-                                    isError={giveCounts[res] > (me.resources[res] || 0)}
-                                />
-                            ))}
-                        </div>
-                    </div>
+          {/* Give Row */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-[10px] uppercase font-black text-amber-200/65 tracking-wider">
+                {t("trade.give")}
+              </span>
+              {hasGive && !bankExactMultiples && (
+                <span className="text-[9px] text-amber-300/80">
+                  {t("trade.bankNeedMore")}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-1.5 pt-1">
+              {RESOURCE_TYPES.map((res) => (
+                <TradeSlot
+                  key={res}
+                  res={res}
+                  count={giveCounts[res]}
+                  onInc={() => incGive(res)}
+                  onDec={() => decGive(res)}
+                  disabled={!isMyTurn}
+                  isError={giveCounts[res] > (me.resources[res] || 0)}
+                  badge={`${rates[res] ?? 4}:1`}
+                  label={t(`res.${res}`)}
+                />
+              ))}
+            </div>
+          </div>
 
-                    {/* Get row */}
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-[9px] uppercase font-black text-white/40 px-0.5">Get</span>
-                        <div className="flex gap-1.5">
-                            {RESOURCES.map(res => (
-                                <ResourceCard
-                                    key={res}
-                                    res={res}
-                                    count={getCounts[res]}
-                                    onClick={() => incGet(res)}
-                                    onDec={() => decGet(res)}
-                                    disabled={!isMyTurn}
-                                />
-                            ))}
-                        </div>
-                    </div>
+          {/* Get Row */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10px] uppercase font-black text-emerald-300/75 tracking-wider px-0.5">
+              {t("trade.get")}
+            </span>
+            <div className="flex gap-1.5">
+              {RESOURCE_TYPES.map((res) => (
+                <TradeSlot
+                  key={res}
+                  res={res}
+                  count={getCounts[res]}
+                  onInc={() => incGet(res)}
+                  onDec={() => decGet(res)}
+                  disabled={!isMyTurn}
+                  isError={getCounts[res] > (state.bank[res] ?? 0)}
+                  label={t(`res.${res}`)}
+                />
+              ))}
+            </div>
+          </div>
 
-                    {/* Context hint */}
-                    {isMyTurn && (
-                        <p className="text-[9px] text-white/25 text-center -mt-1">
-                            Bank requires port rates (4:1 default). Players trade at any ratio.
-                        </p>
-                    )}
-                    {!isMyTurn && state.phase === "special_building" && (
-                        <p className="text-[9px] text-amber-400/50 text-center -mt-1">
-                            Trading is not allowed during Special Build Phase
-                        </p>
-                    )}
-                    {!isMyTurn && state.phase !== "special_building" && (
-                        <p className="text-[9px] text-white/25 text-center -mt-1">
-                            Only available on your turn
-                        </p>
-                    )}
+          {/* Contextual Hint */}
+          <p className="text-[10px] text-center leading-snug text-amber-100/55">
+            {isMyTurn
+              ? t("trade.hintActive")
+              : state.phase === "special_building"
+              ? t("trade.hintSpecial")
+              : t("trade.hintNotTurn")}
+          </p>
 
-                    {/* Action buttons */}
-                    <div className="flex gap-2 mt-0.5">
-                        <button
-                            onClick={handleBankTrade}
-                            disabled={!bankTradeValid}
-                            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-black text-xs tracking-wider transition-all ${bankTradeValid
-                                ? "bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-900/30"
-                                : "bg-white/5 text-white/20 cursor-not-allowed"
-                                }`}
-                        >
-                            <Building2 size={13} />
-                            Trade with Bank
-                        </button>
-                        <button
-                            onClick={handleOfferTrade}
-                            disabled={!playerTradeValid || !canOfferToPlayers || hasPendingOffer}
-                            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-black text-xs tracking-wider transition-all ${playerTradeValid && canOfferToPlayers && !hasPendingOffer
-                                ? "bg-amber-600 text-white hover:bg-amber-500 shadow-lg shadow-amber-900/30"
-                                : "bg-white/5 text-white/20 cursor-not-allowed"
-                                }`}
-                        >
-                            <Users size={13} />
-                            Offer to Players
-                        </button>
-                    </div>
-                </div>
-            )}
-        </>
-    );
+          {/* Actions */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleBankTrade}
+              disabled={!bankTradeValid}
+              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-outfit font-black text-xs uppercase tracking-wider transition-all ${
+                bankTradeValid
+                  ? "bg-sky-600 hover:bg-sky-500 text-white shadow-lg"
+                  : "bg-white/5 text-white/25 cursor-not-allowed border border-white/5"
+              }`}
+            >
+              <Building2 size={14} />
+              {t("trade.bankBtn")}
+            </button>
+            <button
+              type="button"
+              onClick={handleOfferTrade}
+              disabled={!playerTradeValid || !canOfferToPlayers || hasPendingOffer}
+              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-outfit font-black text-xs uppercase tracking-wider transition-all ${
+                playerTradeValid && canOfferToPlayers && !hasPendingOffer
+                  ? "gold-btn"
+                  : "bg-white/5 text-white/25 cursor-not-allowed border border-white/5"
+              }`}
+            >
+              <Users size={14} />
+              {t("trade.playerBtn")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

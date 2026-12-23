@@ -1,147 +1,212 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ResourceBundle, ResourceInput, ResourceType, GameState } from "../../lib/types";
+import { Minus, Plus, RotateCcw, Sparkles, ShieldAlert } from "lucide-react";
+import { GameState, RESOURCE_TYPES, ResourceInput, ResourceType } from "@/lib/types";
+import { useI18n } from "@/i18n";
+import { RESOURCE_COLORS, RESOURCE_ICONS } from "@/components/game/ResourceHand";
 
 interface Props {
-    state: GameState;
-    myPlayerId: string;
-    onDiscard: (cards: ResourceInput) => void;
+  state: GameState;
+  myPlayerId: string;
+  onDiscard: (cards: ResourceInput) => void;
 }
 
-import { RESOURCE_ICONS, RESOURCE_COLORS } from "../game/ResourceHand";
+const EMPTY_SELECTION: Record<ResourceType, number> = {
+  wood: 0,
+  brick: 0,
+  wool: 0,
+  wheat: 0,
+  ore: 0,
+};
 
 export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
-    const me = state.players.find(p => p.id === myPlayerId);
+  const { t } = useI18n();
+  const me = state.players.find((p) => p.id === myPlayerId);
+  const [selected, setSelected] = useState<Record<ResourceType, number>>(EMPTY_SELECTION);
 
-    const [selected, setSelected] = useState<ResourceInput>(
-        { wood: 0, brick: 0, wool: 0, wheat: 0, ore: 0 }
-    );
+  const totalCards = useMemo(() => {
+    if (!me) return 0;
+    return RESOURCE_TYPES.reduce((s, r) => s + Math.max(0, me.resources[r] || 0), 0);
+  }, [me]);
 
-    if (!me || !state.pendingDiscarders.includes(myPlayerId)) return null;
+  if (!me || !state.pendingDiscarders.includes(myPlayerId)) return null;
 
-    const totalCards = Object.values(me.resources).reduce((s, v) => s + (v || 0), 0);
-    const mustDiscard = Math.floor(totalCards / 2);
+  const mustDiscard = Math.floor(totalCards / 2);
+  const totalSelected = RESOURCE_TYPES.reduce((s, r) => s + selected[r], 0);
+  const ready = totalSelected === mustDiscard;
 
-    const totalSelected = Object.values(selected).reduce((s, v) => s + (v || 0), 0);
+  const inc = (res: ResourceType) => {
+    const owned = Math.max(0, me.resources[res] || 0);
+    if (selected[res] < owned && totalSelected < mustDiscard) {
+      setSelected((prev) => ({ ...prev, [res]: prev[res] + 1 }));
+    }
+  };
 
-    const selectCard = (res: string) => {
-        const currentlySelected = selected[res as ResourceType] || 0;
-        const totalOwned = me.resources[res as ResourceType] || 0;
-        if (currentlySelected < totalOwned && totalSelected < mustDiscard) {
-            setSelected(prev => ({ ...prev, [res]: currentlySelected + 1 }));
-        }
+  const dec = (res: ResourceType) => {
+    if (selected[res] > 0) {
+      setSelected((prev) => ({ ...prev, [res]: prev[res] - 1 }));
+    }
+  };
+
+  const handleAutoFill = () => {
+    // Discard from highest-count resources first to preserve a balanced hand
+    const next: Record<ResourceType, number> = { ...EMPTY_SELECTION };
+    const working: Record<ResourceType, number> = {
+      wood: Math.max(0, me.resources.wood || 0),
+      brick: Math.max(0, me.resources.brick || 0),
+      wool: Math.max(0, me.resources.wool || 0),
+      wheat: Math.max(0, me.resources.wheat || 0),
+      ore: Math.max(0, me.resources.ore || 0),
     };
-
-    const deselectCard = (res: string) => {
-        const currentlySelected = selected[res as ResourceType] || 0;
-        if (currentlySelected > 0) {
-            setSelected(prev => ({ ...prev, [res]: currentlySelected - 1 }));
+    let need = mustDiscard;
+    while (need > 0) {
+      let bestRes: ResourceType | null = null;
+      let bestCount = -1;
+      for (const r of RESOURCE_TYPES) {
+        if (working[r] > bestCount) {
+          bestCount = working[r];
+          bestRes = r;
         }
-    };
+      }
+      if (!bestRes || bestCount <= 0) break;
+      working[bestRes] -= 1;
+      next[bestRes] += 1;
+      need -= 1;
+    }
+    setSelected(next);
+  };
 
-    const ready = totalSelected === mustDiscard;
+  const handleConfirm = () => {
+    if (!ready) return;
+    const payload: ResourceInput = {};
+    for (const r of RESOURCE_TYPES) {
+      const amt = Math.max(0, Math.floor(selected[r]));
+      if (amt > 0) payload[r] = amt;
+    }
+    onDiscard(payload);
+  };
 
-    const resourceOrder: ResourceType[] = ["wood", "brick", "wool", "wheat", "ore"];
+  return (
+    <motion.div
+      className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+    >
+      <motion.div
+        className="glass-panel rounded-3xl max-w-lg w-full p-6 border border-red-400/35 shadow-[0_0_60px_rgba(220,38,38,0.22)]"
+        initial={{ scale: 0.9, y: 24 }}
+        animate={{ scale: 1, y: 0 }}
+      >
+        <div className="flex items-start gap-3 mb-5">
+          <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-400/30 flex items-center justify-center text-red-400 flex-shrink-0">
+            <ShieldAlert size={24} />
+          </div>
+          <div>
+            <h2 className="font-outfit font-black text-2xl text-red-300 leading-tight">
+              {t("discard.title")}
+            </h2>
+            <p className="text-sm text-amber-100/75 mt-1">
+              {t("discard.subtitle", { total: totalCards, must: mustDiscard })}
+            </p>
+          </div>
+        </div>
 
-    return (
-        <motion.div
-            className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center backdrop-blur-md"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-        >
-            <motion.div
-                className="bg-slate-900 rounded-3xl shadow-[0_0_50px_rgba(239,68,68,0.2)] p-6 lg:p-8 border border-white/10 max-w-2xl w-full mx-4 flex flex-col items-center"
-                initial={{ scale: 0.85, y: 40 }} animate={{ scale: 1, y: 0 }}
+        {/* Status bar + quick tools */}
+        <div className="flex items-center justify-between gap-2 mb-4 px-3 py-2 rounded-xl bg-slate-950/50 border border-amber-200/15">
+          <span
+            className={`text-sm font-black ${
+              ready ? "text-emerald-400" : "text-amber-300"
+            }`}
+          >
+            {t("discard.selected", { sel: totalSelected, must: mustDiscard })}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleAutoFill}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-300/25 transition-colors"
             >
-                {/* Header */}
-                <div className="text-center mb-8">
-                    <div className="text-5xl mb-3 drop-shadow-md">🦹</div>
-                    <h2 className="text-3xl font-black text-red-500 tracking-tight uppercase">Robber Attack!</h2>
-                    <p className="text-slate-400 mt-2 font-medium">
-                        You have <strong className="text-white">{totalCards}</strong> cards over the limit. <br />
-                        You must discard <strong className="text-red-400">{mustDiscard}</strong> cards.
-                    </p>
+              <Sparkles size={12} />
+              {t("discard.autoFill")}
+            </button>
+            {totalSelected > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelected(EMPTY_SELECTION)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white/5 hover:bg-white/10 text-amber-100/70 transition-colors"
+              >
+                <RotateCcw size={12} />
+                {t("discard.reset")}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Resource pickers */}
+        <div className="grid grid-cols-5 gap-2 mb-6">
+          {RESOURCE_TYPES.map((res) => {
+            const owned = Math.max(0, me.resources[res] || 0);
+            const sel = selected[res];
+            const canInc = sel < owned && totalSelected < mustDiscard;
+            return (
+              <div
+                key={res}
+                className={`flex flex-col items-center gap-2 p-2.5 rounded-2xl border transition-all ${
+                  owned === 0
+                    ? "opacity-30 grayscale border-white/10 bg-slate-900/40"
+                    : sel > 0
+                    ? "border-red-400/60 bg-red-500/15 shadow-inner"
+                    : RESOURCE_COLORS[res]
+                }`}
+              >
+                <div className="scale-90">{RESOURCE_ICONS[res]}</div>
+                <div className="text-[10px] font-bold text-center leading-tight opacity-90 truncate w-full">
+                  {t(`res.${res}`)}
                 </div>
-
-                {/* Hand Section */}
-                <div className="w-full bg-slate-800/50 rounded-2xl p-4 border border-white/5 mb-6">
-                    <h3 className="text-slate-400 text-sm font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
-                        Your Hand <span className="text-slate-500 font-normal text-xs">(Click to discard)</span>
-                    </h3>
-                    <div className="flex flex-wrap gap-2 justify-start min-h-[64px]">
-                        {resourceOrder.map(res => {
-                            const have = me.resources[res] || 0;
-                            const sel = selected[res] || 0;
-                            const remaining = have - sel;
-                            if (remaining <= 0) return null;
-
-                            // Render a card for each remaining resource in hand
-                            return Array.from({ length: remaining }).map((_, i) => (
-                                <motion.div
-                                    key={`hand-${res}-${i}`}
-                                    layoutId={`card-${res}-${have - i}`}
-                                    onClick={() => selectCard(res)}
-                                    className={`cursor-pointer flex items-center justify-center w-12 h-16 rounded-lg border transition-all duration-200 transform hover:-translate-y-1 hover:shadow-lg ${RESOURCE_COLORS[res]}`}
-                                    whileTap={{ scale: 0.9 }}
-                                >
-                                    <div className="scale-75 origin-center">{RESOURCE_ICONS[res]}</div>
-                                </motion.div>
-                            ));
-                        })}
-                        {Object.values(me.resources).reduce((s, v) => s + (v || 0), 0) - totalSelected === 0 && (
-                            <div className="text-slate-600 font-medium text-sm flex items-center justify-center w-full h-16">
-                                Hand is empty.
-                            </div>
-                        )}
-                    </div>
+                <div className="text-xs font-mono font-bold text-amber-100/70">
+                  {owned - sel} / {owned}
                 </div>
-
-                {/* Status Indicator */}
-                <div className="text-center mb-6">
-                    <div className={`text-xl font-black flex items-center gap-2 px-6 py-2 rounded-full border ${ready ? "bg-green-500/10 text-green-400 border-green-500/30" : "bg-red-500/10 text-red-400 border-red-500/30"}`}>
-                        Selected: {totalSelected} / {mustDiscard}
-                    </div>
+                <div className="flex items-center gap-1 w-full justify-center">
+                  <button
+                    type="button"
+                    onClick={() => dec(res)}
+                    disabled={sel === 0}
+                    className="w-7 h-7 rounded-lg bg-slate-950/70 hover:bg-slate-800 disabled:opacity-25 flex items-center justify-center text-white border border-white/10 transition-colors"
+                    aria-label={`Remove ${res}`}
+                  >
+                    <Minus size={12} strokeWidth={3} />
+                  </button>
+                  <span className="w-5 text-center font-mono font-black text-sm text-white">
+                    {sel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => inc(res)}
+                    disabled={!canInc}
+                    className="w-7 h-7 rounded-lg bg-red-500/30 hover:bg-red-500/50 disabled:opacity-25 flex items-center justify-center text-white border border-red-400/30 transition-colors"
+                    aria-label={`Discard ${res}`}
+                  >
+                    <Plus size={12} strokeWidth={3} />
+                  </button>
                 </div>
+              </div>
+            );
+          })}
+        </div>
 
-                {/* Discard Pile Section */}
-                <div className="w-full bg-black/40 rounded-2xl p-4 border border-red-500/20 mb-8 border-dashed">
-                    <h3 className="text-red-400/80 text-sm font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
-                        Discard Pile <span className="text-slate-500 font-normal text-xs">(Click to return)</span>
-                    </h3>
-                    <div className="flex flex-wrap gap-2 justify-start min-h-[64px]">
-                        {resourceOrder.map(res => {
-                            const sel = selected[res] || 0;
-                            if (sel <= 0) return null;
-
-                            // Render a card for each selected resource in the discard pile
-                            return Array.from({ length: sel }).map((_, i) => (
-                                <motion.div
-                                    key={`discard-${res}-${i}`}
-                                    layoutId={`card-${res}-${i}`}
-                                    onClick={() => deselectCard(res)}
-                                    className={`cursor-pointer flex items-center justify-center w-12 h-16 rounded-lg border transition-all duration-200 transform hover:-translate-y-1 hover:shadow-lg ${RESOURCE_COLORS[res]}`}
-                                    whileTap={{ scale: 0.9 }}
-                                >
-                                    <div className="scale-75 origin-center">{RESOURCE_ICONS[res]}</div>
-                                </motion.div>
-                            ));
-                        })}
-                        {totalSelected === 0 && (
-                            <div className="text-slate-600 font-medium text-sm flex items-center justify-center w-full h-16">
-                                None selected yet.
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Action Button */}
-                <button
-                    onClick={() => ready && onDiscard(selected)}
-                    disabled={!ready}
-                    className="w-full py-4 bg-red-600 hover:bg-red-500 disabled:bg-slate-800 disabled:text-slate-600 text-white font-black text-xl tracking-wide rounded-xl transition-all shadow-[0_4px_14px_0_rgba(220,38,38,0.39)] disabled:shadow-none uppercase"
-                >
-                    Confirm Discard
-                </button>
-            </motion.div>
-        </motion.div>
-    );
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={!ready}
+          className={`w-full py-3.5 rounded-2xl font-outfit font-black text-base uppercase tracking-wider transition-all ${
+            ready
+              ? "bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40 border border-red-400/40"
+              : "bg-slate-800/80 text-white/30 border border-white/10 cursor-not-allowed"
+          }`}
+        >
+          {t("discard.confirm")}
+        </button>
+      </motion.div>
+    </motion.div>
+  );
 }

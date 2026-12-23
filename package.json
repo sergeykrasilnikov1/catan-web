@@ -1,12 +1,13 @@
 {
   "name": "catan-web",
   "version": "1.0.0",
-  "description": "Pure-browser Catan board game supporting solo (vs bots) and local hotseat play across 2-8 players (derived from DillenLim/catan-clone)",
+  "description": "Pure-browser Catan board game with solo vs AI bots, local hotseat, and WebRTC P2P online multiplayer across 2-8 players (derived from DillenLim/catan-clone)",
   "author": "Dillen Lim",
   "license": "MIT",
+  "homepage": "https://sergeykrasilnikov1.github.io/catan-web/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/DillenLim/catan-clone.git"
+    "url": "https://github.com/sergeykrasilnikov1/catan-web.git"
   },
   "private": true,
   "type": "module",
@@ -23,6 +24,7 @@
     "framer-motion": "^12.35.0",
     "lucide-react": "^0.577.0",
     "nanoid": "^5.1.6",
+    "peerjs": "^1.5.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.0.11"

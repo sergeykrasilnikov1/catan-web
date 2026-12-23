@@ -1,40 +1,48 @@
 import React from "react";
-import { GameState } from "../../lib/types";
 import { Zap, Package, RefreshCw } from "lucide-react";
+import { GameAction, GameState } from "@/lib/types";
+import { useI18n } from "@/i18n";
 
 interface Props {
-    state: GameState;
-    onDispatch: (action: any) => void;
+  state: GameState;
+  onDispatch: (action: GameAction) => void;
 }
 
-export function DebugControls({ state, onDispatch }: Props) {
-    return (
-        <div className="glass-dark rounded-3xl p-6 shadow-2xl border-t border-purple-500/30 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="flex items-center gap-2 mb-2">
-                <Zap size={18} className="text-purple-400" />
-                <h2 className="font-outfit font-black text-white/90 text-sm uppercase tracking-[0.2em]">Debug Admin</h2>
-            </div>
+export function DebugControls({ onDispatch }: Props) {
+  const { t } = useI18n();
+  if (!import.meta.env.DEV) return null;
 
-            <div className="grid grid-cols-2 gap-2">
-                <button
-                    onClick={() => onDispatch({ type: "DEBUG_ADD_RESOURCES", resources: { wood: 5, brick: 5, wool: 5, wheat: 5, ore: 5 } })}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-purple-600/20 hover:bg-purple-600/40 border border-purple-500/30 text-purple-200 rounded-2xl transition-all font-black text-xs"
-                >
-                    <Package size={14} />
-                    +5 ALL RES
-                </button>
-                <button
-                    onClick={() => onDispatch({ type: "ROLL_DICE" })}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/30 text-blue-200 rounded-2xl transition-all font-black text-xs"
-                >
-                    <RefreshCw size={14} />
-                    FORCE ROLL
-                </button>
-            </div>
-
-            <div className="text-[10px] text-white/20 font-mono text-center">
-                ADMIN TOOLS ENABLED
-            </div>
-        </div>
-    );
+  return (
+    <div className="glass-dark rounded-2xl p-2.5 border border-purple-400/30 flex flex-col gap-2">
+      <div className="flex items-center gap-1.5 px-0.5">
+        <Zap size={12} className="text-purple-300" />
+        <span className="font-outfit font-bold text-purple-200 text-[10px] uppercase tracking-widest">
+          {t("debug.title")}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() =>
+            onDispatch({
+              type: "DEBUG_ADD_RESOURCES",
+              resources: { wood: 5, brick: 5, wool: 5, wheat: 5, ore: 5 },
+            })
+          }
+          className="inline-flex items-center justify-center gap-1 px-2 py-1.5 bg-purple-600/20 hover:bg-purple-600/35 border border-purple-400/30 text-purple-100 rounded-lg text-[10px] font-bold"
+        >
+          <Package size={11} />
+          {t("debug.addRes")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDispatch({ type: "ROLL_DICE" })}
+          className="inline-flex items-center justify-center gap-1 px-2 py-1.5 bg-sky-600/20 hover:bg-sky-600/35 border border-sky-400/30 text-sky-100 rounded-lg text-[10px] font-bold"
+        >
+          <RefreshCw size={11} />
+          {t("debug.forceRoll")}
+        </button>
+      </div>
+    </div>
+  );
 }

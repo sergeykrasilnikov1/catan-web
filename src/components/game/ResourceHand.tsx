@@ -1,62 +1,87 @@
 import React from "react";
-import { GameState, ResourceBundle, ResourceType } from "../../lib/types";
 import { TreePine, BrickWall, Wheat, Mountain, Cloud } from "lucide-react";
+import { GameState, RESOURCE_TYPES, ResourceType } from "@/lib/types";
+import { getHarborRates } from "@/lib/game-logic/resources";
+import { useI18n } from "@/i18n";
 
 interface Props {
-    state: GameState;
-    myPlayerId: string;
+  state: GameState;
+  myPlayerId: string;
 }
 
-export const RESOURCE_COLORS = {
-    wood: "bg-emerald-600/20 text-emerald-400 border-emerald-500/30",
-    brick: "bg-[#d6512b]/20 text-[#eb6640] border-[#d6512b]/30",
-    wool: "bg-lime-600/20 text-white border-lime-500/30",
-    wheat: "bg-amber-500/20 text-amber-300 border-amber-500/30",
-    ore: "bg-slate-500/20 text-slate-300 border-slate-500/30"
+export const RESOURCE_COLORS: Record<ResourceType, string> = {
+  wood: "bg-emerald-700/30 text-emerald-300 border-emerald-400/35",
+  brick: "bg-[#c84b2a]/30 text-[#f38b6a] border-[#e06a45]/40",
+  wool: "bg-lime-700/25 text-lime-200 border-lime-400/35",
+  wheat: "bg-amber-600/25 text-amber-200 border-amber-400/40",
+  ore: "bg-slate-600/35 text-slate-200 border-slate-400/40",
 };
 
-export const RESOURCE_ICONS: Record<string, React.ReactNode> = {
-    wood: <TreePine size={24} strokeWidth={2.5} />,
-    brick: <BrickWall size={24} strokeWidth={2.5} />,
-    wool: <Cloud size={24} strokeWidth={2.5} />,
-    wheat: <Wheat size={24} strokeWidth={2.5} />,
-    ore: <Mountain size={24} strokeWidth={2.5} />
+export const RESOURCE_ICONS: Record<ResourceType, React.ReactNode> = {
+  wood: <TreePine size={20} strokeWidth={2.3} />,
+  brick: <BrickWall size={20} strokeWidth={2.3} />,
+  wool: <Cloud size={20} strokeWidth={2.3} />,
+  wheat: <Wheat size={20} strokeWidth={2.3} />,
+  ore: <Mountain size={20} strokeWidth={2.3} />,
 };
 
 export function ResourceHand({ state, myPlayerId }: Props) {
-    const me = state.players.find(p => p.id === myPlayerId);
-    if (!me) return null;
+  const { t, lang } = useI18n();
+  const me = state.players.find((p) => p.id === myPlayerId);
+  if (!me) return null;
 
-    const resourceOrder: ResourceType[] = ["wood", "brick", "wool", "wheat", "ore"];
+  const rates = getHarborRates(myPlayerId, state.vertices);
+  const total = RESOURCE_TYPES.reduce((sum, r) => sum + (me.resources[r] || 0), 0);
+  const overLimit = total > 7;
 
-    return (
-        <div className="glass-dark rounded-2xl p-2 px-4 shadow-xl border border-white/5 w-fit mx-auto">
-            <div className="flex gap-2 items-center">
-                <div className="flex flex-col mr-4 pr-4 border-r border-white/10 justify-center">
-                    <span className="text-[8px] font-black text-white/20 uppercase tracking-widest leading-tight">Your</span>
-                    <span className="text-[12px] font-black text-white/80 uppercase tracking-tight leading-tight">Hand</span>
-                </div>
+  return (
+    <div className="flex items-center gap-1 xl:gap-2 flex-shrink-0">
+      {/* Compact total indicator */}
+      <div
+        className={`hidden xl:flex flex-col items-center justify-center px-2 py-1 rounded-xl border text-center min-w-[44px] ${
+          overLimit
+            ? "bg-red-500/15 border-red-400/40 text-red-200"
+            : "bg-slate-950/50 border-amber-200/15 text-amber-100/80"
+        }`}
+        title={overLimit ? t("hud.overLimit") : t("hud.totalCards", { n: total })}
+      >
+        <span className="font-mono font-black text-base leading-none">{total}</span>
+        <span className="text-[8px] font-bold uppercase tracking-wider opacity-70 mt-0.5 leading-none">
+          {overLimit ? ">7!" : lang === "ru" ? "карт" : "cards"}
+        </span>
+      </div>
 
-                <div className="flex gap-2">
-                    {resourceOrder.map((res) => {
-                        const count = me.resources[res] || 0;
-                        return (
-                            <div
-                                key={res}
-                                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all duration-300 ${RESOURCE_COLORS[res]} ${count === 0 ? 'grayscale opacity-20 scale-95' : 'shadow-lg hover:scale-105'}`}
-                            >
-                                <div className="scale-75 origin-center">
-                                    {RESOURCE_ICONS[res]}
-                                </div>
-                                <div className="font-outfit font-black text-xl leading-none">{count}</div>
-                            </div>
-                        );
-                    })}
-                </div>
-
-
+      {/* Resource cards */}
+      <div className="flex items-center gap-1 xl:gap-1.5">
+        {RESOURCE_TYPES.map((res) => {
+          const count = me.resources[res] || 0;
+          const rate = rates[res] ?? 4;
+          return (
+            <div
+              key={res}
+              title={`${t(`res.${res}`)} (${count}) · ${rate}:1`}
+              className={`relative flex flex-col items-center justify-center px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border min-w-[40px] xl:min-w-[56px] transition-all duration-200 ${
+                RESOURCE_COLORS[res]
+              } ${count === 0 ? "opacity-35 grayscale" : "shadow-md"}`}
+            >
+              {rate < 4 && (
+                <span className="absolute -top-1.5 -right-1 px-1 py-px rounded bg-sky-500 text-[8px] font-black text-white leading-none shadow">
+                  {rate}:1
+                </span>
+              )}
+              <div className="flex items-center gap-0.5 xl:gap-1">
+                <span className="scale-[0.72] xl:scale-[0.82] -mx-1">{RESOURCE_ICONS[res]}</span>
+                <span className="font-outfit font-black text-base xl:text-lg leading-none text-white">
+                  {count}
+                </span>
+              </div>
+              <span className="hidden xl:block text-[9px] font-bold tracking-tight opacity-80 leading-none mt-0.5 truncate max-w-[52px]">
+                {t(`res.${res}`)}
+              </span>
             </div>
-        </div>
-    );
+          );
+        })}
+      </div>
+    </div>
+  );
 }
-

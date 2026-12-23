@@ -1,131 +1,183 @@
 import React from "react";
-import { GameState, GameAction } from "../../lib/types";
-import { canAfford } from "../../lib/game-logic/validation";
-import { Hammer, TreePine, BrickWall, Cloud, Wheat, Mountain, GraduationCap } from "lucide-react";
+import {
+  TreePine,
+  BrickWall,
+  Cloud,
+  Wheat,
+  Mountain,
+  Route,
+  Home,
+  Castle,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { GameAction, GameState, ResourceType } from "@/lib/types";
+import { canAfford } from "@/lib/game-logic/validation";
+import { useI18n } from "@/i18n";
 
 interface Props {
-    state: GameState;
-    myPlayerId: string;
-    onDispatch: (action: GameAction) => void;
-    onSetPlacementMode: (mode: "road" | "settlement" | "city" | null) => void;
-    placementMode: "road" | "settlement" | "city" | null;
+  state: GameState;
+  myPlayerId: string;
+  onDispatch: (action: GameAction) => void;
+  onSetPlacementMode: (mode: "road" | "settlement" | "city" | null) => void;
+  placementMode: "road" | "settlement" | "city" | null;
 }
 
-const ICON_MAP = {
-    wood: <TreePine size={16} className="text-emerald-400" />,
-    brick: <BrickWall size={16} className="text-[#eb6640]" />,
-    wool: <Cloud size={16} className="text-lime-400" />,
-    wheat: <Wheat size={16} className="text-amber-300" />,
-    ore: <Mountain size={16} className="text-slate-400" />
+const MINI_ICON: Record<ResourceType, React.ReactNode> = {
+  wood: <TreePine size={11} className="text-emerald-400" />,
+  brick: <BrickWall size={11} className="text-[#f38b6a]" />,
+  wool: <Cloud size={11} className="text-lime-300" />,
+  wheat: <Wheat size={11} className="text-amber-300" />,
+  ore: <Mountain size={11} className="text-slate-300" />,
 };
 
-export function BuildMenu({ state, myPlayerId, onDispatch, onSetPlacementMode, placementMode }: Props) {
-    const me = state.players.find(p => p.id === myPlayerId);
-    const isMyRegularTurn = state.currentPlayerId === myPlayerId && state.phase === "action";
-    const isMySpecialBuild = state.phase === "special_building" && 
-        state.specialBuildPhaseActive && 
-        state.specialBuildOrder[state.specialBuildIndex] === myPlayerId;
-    const isMyTurn = isMyRegularTurn || isMySpecialBuild;
-    if (!me) return null;
+export function BuildMenu({
+  state,
+  myPlayerId,
+  onDispatch,
+  onSetPlacementMode,
+  placementMode,
+}: Props) {
+  const { t } = useI18n();
+  const me = state.players.find((p) => p.id === myPlayerId);
+  if (!me) return null;
 
-    const buildOptions = [
-        {
-            type: "road" as const,
-            label: "Road",
-            cost: { wood: 1, brick: 1 },
-            limit: 15,
-            built: me.roadsBuilt,
-            color: "blue"
-        },
-        {
-            type: "settlement" as const,
-            label: "Settlement",
-            cost: { wood: 1, brick: 1, wool: 1, wheat: 1 },
-            limit: 5,
-            built: me.settlementsBuilt,
-            color: "emerald"
-        },
-        {
-            type: "city" as const,
-            label: "City",
-            cost: { wheat: 2, ore: 3 },
-            limit: 4,
-            built: me.citiesBuilt,
-            color: "amber"
-        }
-    ];
+  const isMyRegularTurn =
+    state.currentPlayerId === myPlayerId && state.phase === "action";
+  const isMySpecialBuild =
+    state.phase === "special_building" &&
+    state.specialBuildPhaseActive &&
+    state.specialBuildOrder[state.specialBuildIndex] === myPlayerId;
+  const isMyTurn = isMyRegularTurn || isMySpecialBuild;
 
-    const devCardCost = { wool: 1, wheat: 1, ore: 1 };
-    const canBuyDevCard = canAfford(devCardCost, me) && state.devCardDeckCount > 0 && isMyTurn;
+  const options = [
+    {
+      type: "road" as const,
+      label: t("build.road"),
+      icon: <Route size={14} />,
+      cost: { wood: 1, brick: 1 } as Partial<Record<ResourceType, number>>,
+      built: me.roadsBuilt,
+      limit: 15,
+    },
+    {
+      type: "settlement" as const,
+      label: t("build.settlement"),
+      icon: <Home size={14} />,
+      cost: { wood: 1, brick: 1, wool: 1, wheat: 1 } as Partial<Record<ResourceType, number>>,
+      built: me.settlementsBuilt,
+      limit: 5,
+    },
+    {
+      type: "city" as const,
+      label: t("build.city"),
+      icon: <Castle size={14} />,
+      cost: { wheat: 2, ore: 3 } as Partial<Record<ResourceType, number>>,
+      built: me.citiesBuilt,
+      limit: 4,
+    },
+  ];
 
-    return (
-        <div className="glass-dark rounded-2xl p-2 shadow-xl border border-white/5">
-            <div className="grid grid-cols-2 gap-1.5">
-                {buildOptions.map(opt => {
-                    const affordable = canAfford(opt.cost, me);
-                    const belowLimit = opt.built < opt.limit;
-                    const isActive = placementMode === opt.type;
-                    const disabled = !isMyTurn || !affordable || !belowLimit;
+  const devCost: Partial<Record<ResourceType, number>> = {
+    wool: 1,
+    wheat: 1,
+    ore: 1,
+  };
+  const canBuyDev =
+    isMyTurn && state.devCardDeckCount > 0 && canAfford(devCost, me);
 
-                    return (
-                        <button
-                            key={opt.type}
-                            onClick={() => onSetPlacementMode(opt.type)}
-                            disabled={disabled && !isActive}
-                            className={`relative flex flex-col p-2 rounded-xl border transition-all duration-300 ${isActive
-                                ? "border-blue-500 bg-blue-500/10 shadow-lg"
-                                : disabled
-                                    ? "border-white/5 bg-white/2 opacity-30 grayscale cursor-not-allowed"
-                                    : "border-white/10 bg-white/5 hover:border-white/20"
-                                }`}
-                        >
-                            <div className="flex justify-between items-center w-full mb-2">
-                                <span className={`font-outfit font-black text-sm uppercase tracking-tight ${isActive ? 'text-blue-400' : 'text-white/60'}`}>{opt.label}</span>
-                                <span className="text-xs font-black font-mono text-white/40">
-                                    {opt.built}/{opt.limit}
-                                </span>
-                            </div>
+  return (
+    <div className="flex items-center gap-1 xl:gap-1.5 flex-shrink-0">
+      {options.map((opt) => {
+        const affordable = canAfford(opt.cost, me);
+        const belowLimit = opt.built < opt.limit;
+        const isActive = placementMode === opt.type;
+        const canClick = isMyTurn && affordable && belowLimit;
 
-                            <div className="flex gap-2">
-                                {Object.entries(opt.cost).map(([res, amt]) => (
-                                    <div key={res} className="flex items-center gap-1 opacity-90">
-                                        {ICON_MAP[res as keyof typeof ICON_MAP]}
-                                        <span className="text-xs font-black text-white/60">{amt}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </button>
-                    )
-                })}
-
-                <button
-                    onClick={() => onDispatch({ type: "BUY_DEV_CARD" })}
-                    disabled={!canBuyDevCard}
-                    className={`relative flex flex-col p-2 rounded-xl border transition-all duration-300 ${!canBuyDevCard
-                        ? "border-white/5 bg-white/2 opacity-30 grayscale cursor-not-allowed"
-                        : "border-purple-500/30 bg-purple-500/5 hover:border-purple-500/50 shadow-lg"
-                        }`}
-                >
-                    <div className="flex justify-between items-center w-full mb-2">
-                        <div className="flex items-center gap-1.5">
-                            <GraduationCap size={16} className="text-purple-400" />
-                            <span className="font-outfit font-black text-sm uppercase tracking-tight text-white/60">Dev Card</span>
-                        </div>
-                        <span className="text-xs font-black font-mono text-white/40">
-                            {state.devCardDeckCount}
-                        </span>
-                    </div>
-
-                    <div className="flex gap-2">
-                        {Object.entries(devCardCost).map(([res, amt]) => (
-                            <div key={res} className="flex items-center gap-1 opacity-90">
-                                {ICON_MAP[res as keyof typeof ICON_MAP]}
-                                <span className="text-xs font-black text-white/60">{amt}</span>
-                            </div>
-                        ))}
-                    </div>
-                </button>
+        return (
+          <button
+            key={opt.type}
+            type="button"
+            onClick={() => onSetPlacementMode(isActive ? null : opt.type)}
+            disabled={!canClick && !isActive}
+            title={`${opt.label} (${opt.built}/${opt.limit})`}
+            className={`relative flex flex-col items-start px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border transition-all min-w-[56px] xl:min-w-[84px] ${
+              isActive
+                ? "border-sky-400 bg-sky-500/20 text-sky-100 shadow-[0_0_16px_rgba(56,189,248,0.3)]"
+                : canClick
+                ? "border-amber-300/40 bg-slate-900/75 hover:bg-slate-800 hover:border-amber-300/70 text-amber-50"
+                : "border-white/8 bg-slate-950/35 text-white/30 opacity-50 cursor-not-allowed"
+            }`}
+          >
+            <div className="flex items-center justify-between w-full gap-1 mb-0.5">
+              <span className="inline-flex items-center gap-1 font-outfit font-bold text-[11px] leading-none truncate">
+                {opt.icon}
+                <span className="hidden xl:inline">{opt.label}</span>
+              </span>
+              <span className="text-[9px] font-mono opacity-65 leading-none">
+                {opt.built}/{opt.limit}
+              </span>
             </div>
+            <div className="flex items-center gap-0.5 xl:gap-1">
+              {(Object.entries(opt.cost) as [ResourceType, number][]).map(([res, amt]) => (
+                <span
+                  key={res}
+                  className="inline-flex items-center gap-px text-[9px] xl:text-[10px] font-mono font-bold leading-none"
+                >
+                  {MINI_ICON[res]}
+                  {amt}
+                </span>
+              ))}
+            </div>
+          </button>
+        );
+      })}
+
+      {/* Buy Dev Card */}
+      <button
+        type="button"
+        onClick={() => onDispatch({ type: "BUY_DEV_CARD" })}
+        disabled={!canBuyDev}
+        title={t("build.deckLeft", { n: state.devCardDeckCount })}
+        className={`flex flex-col items-start px-1.5 xl:px-2.5 py-1 xl:py-1.5 rounded-xl border transition-all min-w-[56px] xl:min-w-[84px] ${
+          canBuyDev
+            ? "border-purple-400/50 bg-purple-950/50 hover:bg-purple-900/60 hover:border-purple-300/80 text-purple-100"
+            : "border-white/8 bg-slate-950/35 text-white/30 opacity-50 cursor-not-allowed"
+        }`}
+      >
+        <div className="flex items-center justify-between w-full gap-1 mb-0.5">
+          <span className="inline-flex items-center gap-1 font-outfit font-bold text-[11px] leading-none">
+            <Sparkles size={13} className={canBuyDev ? "text-purple-300" : ""} />
+            <span className="hidden xl:inline">{t("build.devCard")}</span>
+          </span>
+          <span className="text-[9px] font-mono opacity-65 leading-none">
+            {state.devCardDeckCount}
+          </span>
         </div>
-    );
+        <div className="flex items-center gap-0.5 xl:gap-1">
+          {(Object.entries(devCost) as [ResourceType, number][]).map(([res, amt]) => (
+            <span
+              key={res}
+              className="inline-flex items-center gap-px text-[9px] xl:text-[10px] font-mono font-bold leading-none"
+            >
+              {MINI_ICON[res]}
+              {amt}
+            </span>
+          ))}
+        </div>
+      </button>
+
+      {/* Quick cancel placement */}
+      {placementMode && (
+        <button
+          type="button"
+          onClick={() => onSetPlacementMode(null)}
+          className="p-1.5 xl:p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-100/80 border border-white/15 transition-colors"
+          title={t("common.cancel")}
+          aria-label={t("common.cancel")}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
 }

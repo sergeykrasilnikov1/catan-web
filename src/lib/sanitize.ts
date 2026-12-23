@@ -1,34 +1,69 @@
-import { GameState, Player } from "./types";
+import { GameState, Player, RESOURCE_TYPES, ResourceBundle } from "./types";
+
+const ZERO_RESOURCES: ResourceBundle = {
+  wood: 0,
+  brick: 0,
+  wool: 0,
+  wheat: 0,
+  ore: 0,
+};
 
 /**
- * Strips out private information before broadcasting the GameState to a specific player.
- * Prevents cheating by inspecting the WebSocket payloads.
+ * Returns a player's total resource card count, respecting sanitized hidden counts.
  */
-export function sanitizeStateForPlayer(state: GameState, forPlayerId: string): any {
-    // We manipulate a deep clone
-    const sanitized = JSON.parse(JSON.stringify(state)) as GameState;
+export function getPlayerResourceCount(player: Player): number {
+  if (typeof player.hiddenResourceCount === "number") {
+    return player.hiddenResourceCount;
+  }
+  return RESOURCE_TYPES.reduce((sum, type) => sum + (player.resources[type] || 0), 0);
+}
 
+/**
+ * Returns a player's total development card count, respecting sanitized hidden counts.
+ */
+export function getPlayerDevCardCount(player: Player): number {
+  if (typeof player.hiddenDevCardCount === "number") {
+    return player.hiddenDevCardCount;
+  }
+  return player.devCards.length;
+}
+
+/**
+ * Strips private hand information before sending GameState to a specific player.
+ * Preserves full ResourceBundle & DevCardType[] typing (no shape mutations).
+ * When the game is finished, returns the full unsanitized clone so everyone sees
+ * the complete VP breakdown and stats.
+ */
+export function sanitizeStateForPlayer(state: GameState, forPlayerId: string): GameState {
+  const sanitized = JSON.parse(JSON.stringify(state)) as GameState;
+
+  if (sanitized.status === "finished") {
     for (const player of sanitized.players) {
-        if (player.id !== forPlayerId) {
-            // Hide other players' exact resources
-            const totalResources = Object.values(player.resources).reduce((sum, val) => sum + (val || 0), 0);
-            (player as any).resources = { resourceCount: totalResources };
-
-            // Hide other players' dev cards, but keep the count
-            (player as any).devCards = { devCardCount: player.devCards.length };
-
-            // Hide visibility lock status flags
-            delete (player as any).devCardPlayedThisTurn;
-            delete (player as any).devCardsBoughtThisTurn;
-        } else {
-            // For the receiving player, keep their hand intact but maybe obscure VP cards? 
-            // Nah, they get to see their own VP cards.
-        }
+      delete player.hiddenResourceCount;
+      delete player.hiddenDevCardCount;
     }
-
-    // Ensure dev deck order is NEVER exposed
-    // Deck count is present, but deck array actually lives in PartyKit session if we needed to pull.
-    // Currently the deck order wasn't added to GameState to avoid this leak, but we use `deckCount`.
-
     return sanitized;
+  }
+
+  for (const player of sanitized.players) {
+    if (player.id !== forPlayerId) {
+      const totalResources = RESOURCE_TYPES.reduce(
+        (sum, type) => sum + (player.resources[type] || 0),
+        0
+      );
+      player.hiddenResourceCount = totalResources;
+      player.resources = { ...ZERO_RESOURCES };
+
+      player.hiddenDevCardCount = player.devCards.length;
+      player.devCards = [];
+
+      player.devCardPlayedThisTurn = false;
+      player.devCardsBoughtThisTurn = [];
+    } else {
+      delete player.hiddenResourceCount;
+      delete player.hiddenDevCardCount;
+    }
+  }
+
+  return sanitized;
 }

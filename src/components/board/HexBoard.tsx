@@ -1,12 +1,30 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameState, Hex, Vertex, Edge } from "../../lib/types";
-import { HEX_SIZE, axialToPixel, scaleCoords, getBoardBounds } from "./math";
-import { HexTile } from "./HexTile";
+import {
+    HARBOR_BADGE_RADIUS,
+    HEX_SIZE,
+    axialToPixel,
+    getBoardBounds,
+    getHarborLayouts,
+    hexCorners,
+    pointsToString,
+} from "./math";
+import { HexTile, TerrainDefs } from "./HexTile";
 import { BoardOverlay } from "./BoardOverlay";
 import { RoadPiece } from "./RoadPiece";
 import { SettlementPiece } from "./SettlementPiece";
 import { CityPiece } from "./CityPiece";
-import { TreePine, BrickWall, Wheat, Mountain, Cloud, Anchor } from "lucide-react";
+import {
+    TreePine,
+    BrickWall,
+    Wheat,
+    Mountain,
+    Cloud,
+    Minus,
+    Plus,
+    RotateCcw,
+} from "lucide-react";
+import "../../styles/board.css";
 
 interface Props {
     gameState: GameState;
@@ -14,98 +32,600 @@ interface Props {
     onVertexClick: (vertexId: number) => void;
     onEdgeClick: (edgeId: number) => void;
     onHexClick: (hexId: number) => void;
+    compact?: boolean;
+    showZoomControls?: boolean;
+    interactive?: boolean;
 }
 
-export function HexBoard({ gameState, myPlayerId, onVertexClick, onEdgeClick, onHexClick }: Props) {
-    const { hexes, vertices, edges } = gameState;
+const MIN_ZOOM = 0.75;
+const MAX_ZOOM = 2.6;
+const ZOOM_STEP = 0.25;
+const DRAG_THRESHOLD_PX = 5;
 
-    // Fixed: Get bounds for centering and responsiveness
-    const bounds = useMemo(() => getBoardBounds(hexes), [hexes]);
+const HARBOR_STYLE: Record<
+    string,
+    { label: string; color: string; rim: string; bgTint: string }
+> = {
+    generic: { label: "3:1", color: "#475569", rim: "#94a3b8", bgTint: "#f1f5f9" },
+    wood: { label: "2:1", color: "#15803d", rim: "#22c55e", bgTint: "#dcfce7" },
+    brick: { label: "2:1", color: "#b93815", rim: "#e8643a", bgTint: "#ffedd5" },
+    wheat: { label: "2:1", color: "#a16207", rim: "#eab308", bgTint: "#fef9c3" },
+    ore: { label: "2:1", color: "#334155", rim: "#64748b", bgTint: "#e2e8f0" },
+    wool: { label: "2:1", color: "#4d7c0f", rim: "#84cc16", bgTint: "#ecfccb" },
+};
+
+function HarborIcon({ type, color }: { type: string; color: string }) {
+    switch (type) {
+        case "wood":
+            return <TreePine size={14} color={color} strokeWidth={2.5} />;
+        case "brick":
+            return <BrickWall size={14} color={color} strokeWidth={2.5} />;
+        case "wheat":
+            return <Wheat size={14} color={color} strokeWidth={2.5} />;
+        case "ore":
+            return <Mountain size={14} color={color} strokeWidth={2.5} />;
+        case "wool":
+            return <Cloud size={14} color={color} strokeWidth={2.5} />;
+        default:
+            return (
+                <text
+                    x="7"
+                    y="12"
+                    textAnchor="middle"
+                    fontSize="14"
+                    fontWeight="900"
+                    fill={color}
+                    style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                >
+                    ?
+                </text>
+            );
+    }
+}
+
+function HarborPier({
+    x1,
+    y1,
+    x2,
+    y2,
+    hx,
+    hy,
+    harborType,
+}: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    hx: number;
+    hy: number;
+    harborType: string;
+}) {
+    const style = HARBOR_STYLE[harborType] ?? HARBOR_STYLE.generic;
+
+    // Cross-plank slats along both wooden pier rails
+    const renderSlats = (ax: number, ay: number, bx: number, by: number, keyPrefix: string) => {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const px = -dy / len;
+        const py = dx / len;
+        return [0.28, 0.48, 0.68].map((t, i) => {
+            const cx = ax + dx * t;
+            const cy = ay + dy * t;
+            return (
+                <line
+                    key={`${keyPrefix}-${i}`}
+                    x1={cx - px * 4.5}
+                    y1={cy - py * 4.5}
+                    x2={cx + px * 4.5}
+                    y2={cy + py * 4.5}
+                    stroke="#d6a56d"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                />
+            );
+        });
+    };
 
     return (
-        <div className="w-full h-full flex items-center justify-center bg-black/10 rounded-3xl shadow-inner border border-white/5 overflow-hidden relative">
-            <svg
-                id="catan-board-svg"
-                viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
-                preserveAspectRatio="xMidYMid meet"
-                className="w-full h-full drop-shadow-2xl transition-all duration-700 ease-out"
-                style={{ filter: "drop-shadow(0 20px 50px rgba(0,0,0,0.5))" }}
+        <g className="harbor-pier" pointerEvents="none">
+            {/* Water shadows beneath piers */}
+            <line x1={x1} y1={y1 + 2.5} x2={hx} y2={hy + 2.5} stroke="rgba(6,24,38,0.45)" strokeWidth="8.5" strokeLinecap="round" />
+            <line x1={x2} y1={y2 + 2.5} x2={hx} y2={hy + 2.5} stroke="rgba(6,24,38,0.45)" strokeWidth="8.5" strokeLinecap="round" />
+
+            {/* Outer dark timber rails */}
+            <line x1={x1} y1={y1} x2={hx} y2={hy} stroke="#4e2e14" strokeWidth="7.4" strokeLinecap="round" />
+            <line x1={x2} y1={y2} x2={hx} y2={hy} stroke="#4e2e14" strokeWidth="7.4" strokeLinecap="round" />
+
+            {/* Warm cedar rail core */}
+            <line x1={x1} y1={y1} x2={hx} y2={hy} stroke="#8f5c2d" strokeWidth="4.4" strokeLinecap="round" />
+            <line x1={x2} y1={y2} x2={hx} y2={hy} stroke="#8f5c2d" strokeWidth="4.4" strokeLinecap="round" />
+
+            {/* Cross-planks */}
+            {renderSlats(x1, y1, hx, hy, "l")}
+            {renderSlats(x2, y2, hx, hy, "r")}
+
+            {/* Small dock bollards at both coastal vertices */}
+            <circle cx={x1} cy={y1} r="2.8" fill="#5e3819" stroke="#d6b482" strokeWidth="0.9" />
+            <circle cx={x2} cy={y2} r="2.8" fill="#5e3819" stroke="#d6b482" strokeWidth="0.9" />
+
+            {/* Badge water shadow */}
+            <circle cx={hx} cy={hy + 3} r={HARBOR_BADGE_RADIUS} fill="rgba(6,24,38,0.45)" />
+
+            {/* Circular parchment harbor badge */}
+            <circle
+                cx={hx}
+                cy={hy}
+                r={HARBOR_BADGE_RADIUS}
+                fill="url(#catan-token-parchment)"
+                stroke="#4e2e14"
+                strokeWidth="2.4"
+            />
+            <circle
+                cx={hx}
+                cy={hy}
+                r={HARBOR_BADGE_RADIUS - 3.2}
+                fill={style.bgTint}
+                fillOpacity="0.65"
+                stroke={style.rim}
+                strokeWidth="1.9"
+            />
+
+            {/* Crisp resource icon or '?' */}
+            <g transform={`translate(${hx - 7}, ${hy - 14.5})`}>
+                <HarborIcon type={harborType} color={style.color} />
+            </g>
+
+            {/* Trade ratio pill */}
+            <text
+                x={hx}
+                y={hy + 12}
+                textAnchor="middle"
+                fontSize="11.5"
+                fontWeight="900"
+                letterSpacing="-0.3"
+                fill="#1e293b"
+                style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
             >
-                {/* 1. Harbors Rendering (Behind hexes) */}
-                <g className="harbor-layer">
-                    {edges.filter(e => {
-                        const v1 = vertices[e.vertexIds[0]];
-                        const v2 = vertices[e.vertexIds[1]];
-                        // A harbor is assigned to both vertices of a coastal edge in board.ts
-                        return v1.harbor && v2.harbor && v1.harbor.type === v2.harbor.type;
-                    }).map((e: Edge) => {
-                        const v1 = vertices[e.vertexIds[0]];
-                        const v2 = vertices[e.vertexIds[1]];
-                        const { x: x1, y: y1 } = scaleCoords(v1.x, v1.y);
-                        const { x: x2, y: y2 } = scaleCoords(v2.x, v2.y);
-                        const mx = (x1 + x2) / 2;
-                        const my = (y1 + y2) / 2;
+                {style.label}
+            </text>
+        </g>
+    );
+}
 
-                        // Vector outward from center (0,0)
-                        const centerDist = Math.sqrt(mx * mx + my * my);
-                        const nx = mx / centerDist;
-                        const ny = my / centerDist;
+function CompassRose({ x, y, radius }: { x: number; y: number; radius: number }) {
+    const r = radius;
+    const inner = r * 0.28;
+    const diag = r * 0.56;
+    return (
+        <g transform={`translate(${x}, ${y})`} opacity="0.24" pointerEvents="none">
+            <circle cx="0" cy="0" r={r * 0.78} fill="none" stroke="#f5e7c4" strokeWidth="1.2" />
+            <circle cx="0" cy="0" r={r * 0.68} fill="none" stroke="#f5e7c4" strokeWidth="0.6" strokeDasharray="3 3" />
+            {/* Secondary diagonal points */}
+            <polygon points={`0,-${inner} ${diag},-${diag} ${inner},0 0,0`} fill="#f5e7c4" opacity="0.55" />
+            <polygon points={`${inner},0 ${diag},${diag} 0,${inner} 0,0`} fill="#cbd5e1" opacity="0.45" />
+            <polygon points={`0,${inner} -${diag},${diag} -${inner},0 0,0`} fill="#f5e7c4" opacity="0.55" />
+            <polygon points={`-${inner},0 -${diag},-${diag} 0,-${inner} 0,0`} fill="#cbd5e1" opacity="0.45" />
+            {/* Primary cardinal star */}
+            <polygon points={`0,-${r} ${inner * 0.7},0 0,0`} fill="#fffaf0" />
+            <polygon points={`0,-${r} -${inner * 0.7},0 0,0`} fill="#c9ab78" />
+            <polygon points={`${r},0 0,${inner * 0.7} 0,0`} fill="#fffaf0" />
+            <polygon points={`${r},0 0,-${inner * 0.7} 0,0`} fill="#c9ab78" />
+            <polygon points={`0,${r} -${inner * 0.7},0 0,0`} fill="#fffaf0" />
+            <polygon points={`0,${r} ${inner * 0.7},0 0,0`} fill="#c9ab78" />
+            <polygon points={`-${r},0 0,-${inner * 0.7} 0,0`} fill="#fffaf0" />
+            <polygon points={`-${r},0 0,${inner * 0.7} 0,0`} fill="#c9ab78" />
+            <circle cx="0" cy="0" r="3" fill="#fffaf0" stroke="#4e2e14" strokeWidth="0.8" />
+            <text x="0" y={-(r + 7)} textAnchor="middle" fontSize="11" fontWeight="800" fill="#fffaf0" style={{ fontFamily: 'Georgia, serif' }}>N</text>
+            <text x="0" y={r + 14} textAnchor="middle" fontSize="9" fontWeight="700" fill="#f5e7c4" style={{ fontFamily: 'Georgia, serif' }}>S</text>
+            <text x={r + 11} y="3.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#f5e7c4" style={{ fontFamily: 'Georgia, serif' }}>E</text>
+            <text x={-(r + 11)} y="3.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#f5e7c4" style={{ fontFamily: 'Georgia, serif' }}>W</text>
+        </g>
+    );
+}
 
-                        // Push the harbor out by 40 pixels
-                        const hx = mx + nx * 40;
-                        const hy = my + ny * 40;
+export function HexBoard({
+    gameState,
+    myPlayerId,
+    onVertexClick,
+    onEdgeClick,
+    onHexClick,
+    compact = false,
+    showZoomControls = true,
+    interactive,
+}: Props) {
+    const { hexes, vertices, edges } = gameState;
+    const isInteractive =
+        interactive ?? (gameState.status !== "lobby" && gameState.status !== "finished");
 
-                        const harborType = v1.harbor!.type;
-                        const label = harborType === "generic" ? "3:1" : "2:1";
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const svgRef = useRef<SVGSVGElement | null>(null);
+    const dragRef = useRef<{
+        active: boolean;
+        pointerId: number;
+        startX: number;
+        startY: number;
+        startPanX: number;
+        startPanY: number;
+        moved: boolean;
+    }>({
+        active: false,
+        pointerId: -1,
+        startX: 0,
+        startY: 0,
+        startPanX: 0,
+        startPanY: 0,
+        moved: false,
+    });
+    const suppressClickRef = useRef(false);
 
-                        let Icon = Anchor;
-                        let color = "#cbd5e1"; // slate-300
-                        if (harborType === "wood") { Icon = TreePine; color = "#34d399"; } // emerald-400
-                        else if (harborType === "brick") { Icon = BrickWall; color = "#eb6640"; } // rust
-                        else if (harborType === "wheat") { Icon = Wheat; color = "#fcd34d"; } // amber-300
-                        else if (harborType === "ore") { Icon = Mountain; color = "#94a3b8"; } // slate-400
-                        else if (harborType === "wool") { Icon = Cloud; color = "#a3e635"; } // lime-400
+    const [view, setView] = useState({ zoom: 1, panX: 0, panY: 0 });
+    const [isDragging, setIsDragging] = useState(false);
 
-                        return (
-                            <g key={`harbor-${e.id}`}>
-                                {/* Dock lines from vertices to the harbor badge */}
-                                <line x1={x1} y1={y1} x2={hx} y2={hy} stroke="#8b4513" strokeWidth="6" strokeLinecap="round" opacity="0.9" />
-                                <line x2={x2} y2={y2} x1={hx} y1={hy} stroke="#8b4513" strokeWidth="6" strokeLinecap="round" opacity="0.9" />
+    // Accurate bounding box covering hexes + outer frame + all harbor badges
+    const bounds = useMemo(
+        () => getBoardBounds(hexes, vertices, edges),
+        [hexes, vertices, edges]
+    );
 
-                                {/* Inner lighter dock plank detail */}
-                                <line x1={x1} y1={y1} x2={hx} y2={hy} stroke="#a0522d" strokeWidth="2" strokeLinecap="round" />
-                                <line x2={x2} y2={y2} x1={hx} y1={hy} stroke="#a0522d" strokeWidth="2" strokeLinecap="round" />
+    const harborLayouts = useMemo(
+        () => getHarborLayouts(edges, vertices, hexes),
+        [edges, vertices, hexes]
+    );
 
-                                {/* Harbor Badge Background */}
-                                <circle cx={hx} cy={hy} r="22" fill="#1e293b" stroke={color} strokeWidth="3" opacity="0.95" />
-                                <circle cx={hx} cy={hy} r="22" fill="none" stroke="#000000" strokeWidth="1" opacity="0.3" />
+    // Reset zoom/pan when switching board sizes (e.g. base <-> 5-6 <-> 7-8)
+    useEffect(() => {
+        setView({ zoom: 1, panX: 0, panY: 0 });
+    }, [hexes.length]);
 
-                                {/* Type Icon */}
-                                <g transform={`translate(${hx - 10}, ${hy - 16})`}>
-                                    <Icon size={20} color={color} strokeWidth={2.5} />
-                                </g>
+    const clampPan = useCallback(
+        (panX: number, panY: number, zoom: number) => {
+            if (zoom <= 1) {
+                const maxPan = Math.max(bounds.width, bounds.height) * 0.15;
+                return {
+                    panX: Math.max(-maxPan, Math.min(maxPan, panX)),
+                    panY: Math.max(-maxPan, Math.min(maxPan, panY)),
+                };
+            }
+            const maxPanX = bounds.width * 0.52;
+            const maxPanY = bounds.height * 0.52;
+            return {
+                panX: Math.max(-maxPanX, Math.min(maxPanX, panX)),
+                panY: Math.max(-maxPanY, Math.min(maxPanY, panY)),
+            };
+        },
+        [bounds.width, bounds.height]
+    );
 
-                                {/* 3:1 or 2:1 label */}
-                                <text
-                                    x={hx}
-                                    y={hy + 14}
-                                    textAnchor="middle"
-                                    className="font-outfit font-black text-[14px] tracking-tighter drop-shadow-md"
-                                    fill={color}
-                                >
-                                    {label}
-                                </text>
-                            </g>
-                        );
-                    })}
+    const handleZoomBy = useCallback(
+        (delta: number) => {
+            setView(prev => {
+                const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((prev.zoom + delta).toFixed(2))));
+                if (nextZoom === prev.zoom) return prev;
+                const clamped = clampPan(prev.panX, prev.panY, nextZoom);
+                return { zoom: nextZoom, panX: clamped.panX, panY: clamped.panY };
+            });
+        },
+        [clampPan]
+    );
+
+    const handleResetView = useCallback(() => {
+        setView({ zoom: 1, panX: 0, panY: 0 });
+    }, []);
+
+    // Non-passive wheel listener for smooth zoom without scrolling the page
+    useEffect(() => {
+        const el = containerRef.current;
+        if (!el) return;
+
+        const onWheel = (e: WheelEvent) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+            setView(prev => {
+                const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.zoom * factor));
+                if (Math.abs(nextZoom - prev.zoom) < 0.001) return prev;
+                const clamped = clampPan(prev.panX, prev.panY, nextZoom);
+                return { zoom: nextZoom, panX: clamped.panX, panY: clamped.panY };
+            });
+        };
+
+        el.addEventListener("wheel", onWheel, { passive: false });
+        return () => el.removeEventListener("wheel", onWheel);
+    }, [clampPan]);
+
+    const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+        if (e.button !== 0) return;
+        dragRef.current = {
+            active: true,
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startPanX: view.panX,
+            startPanY: view.panY,
+            moved: false,
+        };
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+        const drag = dragRef.current;
+        if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+        const dxPx = e.clientX - drag.startX;
+        const dyPx = e.clientY - drag.startY;
+        const dist = Math.hypot(dxPx, dyPx);
+
+        if (!drag.moved && dist >= DRAG_THRESHOLD_PX) {
+            drag.moved = true;
+            setIsDragging(true);
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
+
+        if (drag.moved && svgRef.current) {
+            const rect = svgRef.current.getBoundingClientRect();
+            const vbW = bounds.width / view.zoom;
+            const vbH = bounds.height / view.zoom;
+            // Account for preserveAspectRatio="xMidYMid meet"
+            const scale = Math.max(vbW / (rect.width || 1), vbH / (rect.height || 1));
+            const nextPanX = drag.startPanX - dxPx * scale;
+            const nextPanY = drag.startPanY - dyPx * scale;
+            const clamped = clampPan(nextPanX, nextPanY, view.zoom);
+            setView(prev => ({ ...prev, panX: clamped.panX, panY: clamped.panY }));
+        }
+    };
+
+    const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+        const drag = dragRef.current;
+        if (!drag.active || drag.pointerId !== e.pointerId) return;
+        if (drag.moved) {
+            suppressClickRef.current = true;
+            setTimeout(() => {
+                suppressClickRef.current = false;
+            }, 0);
+        }
+        dragRef.current.active = false;
+        dragRef.current.moved = false;
+        setIsDragging(false);
+        try {
+            e.currentTarget.releasePointerCapture?.(e.pointerId);
+        } catch {
+            // Pointer capture may already be released
+        }
+    };
+
+    const handleClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
+        if (suppressClickRef.current) {
+            e.stopPropagation();
+            e.preventDefault();
+            suppressClickRef.current = false;
+        }
+    };
+
+    const vbWidth = bounds.width / view.zoom;
+    const vbHeight = bounds.height / view.zoom;
+    const vbMinX = bounds.centerX + view.panX - vbWidth / 2;
+    const vbMinY = bounds.centerY + view.panY - vbHeight / 2;
+
+    const oceanSpanX = bounds.width * 1.4;
+    const oceanSpanY = bounds.height * 1.4;
+    const islandRadius = Math.max(bounds.width, bounds.height) * 0.42;
+
+    const lastRollSum = gameState.lastDiceRoll
+        ? gameState.lastDiceRoll[0] + gameState.lastDiceRoll[1]
+        : null;
+
+    const activePlayerId = gameState.specialBuildPhaseActive
+        ? gameState.specialBuildOrder[gameState.specialBuildIndex] ?? gameState.currentPlayerId
+        : gameState.currentPlayerId;
+    const isRobberMovable =
+        isInteractive &&
+        gameState.phase === "move_robber" &&
+        activePlayerId === myPlayerId;
+
+    const compassRadius = Math.max(22, Math.min(34, bounds.width * 0.046));
+    const compassX = bounds.minX + compassRadius + 24;
+    const compassY = bounds.maxY - compassRadius - 24;
+
+    const playerColorById = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const p of gameState.players) map.set(p.id, p.color);
+        return map;
+    }, [gameState.players]);
+
+    const hexPixelCenters = useMemo(
+        () => hexes.map(h => ({ hex: h, ...axialToPixel(h.q, h.r) })),
+        [hexes]
+    );
+
+    const isDefaultView =
+        Math.abs(view.zoom - 1) < 0.01 && Math.abs(view.panX) < 1 && Math.abs(view.panY) < 1;
+
+    return (
+        <div
+            ref={containerRef}
+            className="w-full h-full flex items-center justify-center rounded-3xl shadow-inner border border-amber-200/15 overflow-hidden relative bg-[#0c3554]"
+        >
+            <svg
+                ref={svgRef}
+                id="catan-board-svg"
+                viewBox={`${vbMinX} ${vbMinY} ${vbWidth} ${vbHeight}`}
+                preserveAspectRatio="xMidYMid meet"
+                className="board-svg-root w-full h-full"
+                style={{ cursor: isDragging ? "grabbing" : "grab" }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
+                onClickCapture={handleClickCapture}
+            >
+                <defs>
+                    {/* Deep azure tabletop ocean gradient */}
+                    <radialGradient
+                        id="catan-ocean-bg"
+                        cx="50%"
+                        cy="48%"
+                        r="62%"
+                    >
+                        <stop offset="0%" stopColor="#2e89b5" />
+                        <stop offset="46%" stopColor="#1c648e" />
+                        <stop offset="78%" stopColor="#114468" />
+                        <stop offset="100%" stopColor="#092942" />
+                    </radialGradient>
+
+                    {/* Soft turquoise coastal shallows glow */}
+                    <radialGradient id="catan-coastal-glow" cx="50%" cy="50%" r="50%">
+                        <stop offset="55%" stopColor="#38bdf8" stopOpacity="0.28" />
+                        <stop offset="82%" stopColor="#0ea5e9" stopOpacity="0.1" />
+                        <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+                    </radialGradient>
+
+                    {/* Shared terrain & token gradients */}
+                    <TerrainDefs />
+                </defs>
+
+                {/* 1. Deep Azure Ocean Backdrop */}
+                <rect
+                    x={bounds.centerX - oceanSpanX}
+                    y={bounds.centerY - oceanSpanY}
+                    width={oceanSpanX * 2}
+                    height={oceanSpanY * 2}
+                    fill="url(#catan-ocean-bg)"
+                />
+
+                {/* Coastal shallow-water halo */}
+                <circle
+                    cx={bounds.centerX}
+                    cy={bounds.centerY}
+                    r={islandRadius * 1.15}
+                    fill="url(#catan-coastal-glow)"
+                    pointerEvents="none"
+                />
+
+                {/* Subtle concentric shimmer wave rings */}
+                <g fill="none" stroke="#bae6fd" pointerEvents="none">
+                    <circle
+                        cx={bounds.centerX}
+                        cy={bounds.centerY}
+                        r={islandRadius * 0.88}
+                        strokeWidth="1.4"
+                        strokeDasharray="18 28"
+                        className="board-wave-ring"
+                    />
+                    <circle
+                        cx={bounds.centerX}
+                        cy={bounds.centerY}
+                        r={islandRadius * 1.02}
+                        strokeWidth="1.1"
+                        strokeDasharray="24 38"
+                        className="board-wave-ring-delayed"
+                    />
+                    <circle
+                        cx={bounds.centerX}
+                        cy={bounds.centerY}
+                        r={islandRadius * 1.18}
+                        strokeWidth="0.9"
+                        strokeDasharray="12 42"
+                        className="board-wave-ring"
+                    />
                 </g>
 
-                {/* 2. Tiles Rendering */}
-                {hexes.map((hex: Hex) => {
-                    const { x, y } = axialToPixel(hex.q, hex.r);
-                    return (
+                {/* Delicate drifting wave ripples in the outer ocean */}
+                <g fill="none" stroke="#e0f2fe" strokeWidth="1.4" strokeLinecap="round" pointerEvents="none">
+                    <path
+                        className="board-wave-drift"
+                        d={`M ${bounds.minX + 35},${bounds.minY + 62} q 10,-6 20,0 t 20,0`}
+                    />
+                    <path
+                        className="board-wave-drift-slow"
+                        d={`M ${bounds.maxX - 95},${bounds.minY + 86} q 12,-6 24,0 t 24,0`}
+                    />
+                    <path
+                        className="board-wave-drift"
+                        d={`M ${bounds.maxX - 115},${bounds.maxY - 64} q 11,-5 22,0 t 22,0`}
+                    />
+                    <path
+                        className="board-wave-drift-slow"
+                        d={`M ${bounds.minX + 95},${bounds.maxY - 120} q 9,-5 18,0 t 18,0`}
+                    />
+                </g>
+
+                {/* Subtle compass rose watermark */}
+                <CompassRose x={compassX} y={compassY} radius={compassRadius} />
+
+                {/* 2. Continuous Wooden & Parchment Outer Island Bevel Ring */}
+                <g className="island-frame" pointerEvents="none">
+                    {/* Soft deep shadow beneath the island */}
+                    <g fill="rgba(4, 16, 28, 0.45)" transform="translate(0, 7)">
+                        {hexPixelCenters.map(({ hex, x, y }) => (
+                            <polygon
+                                key={`shadow-${hex.id}`}
+                                points={pointsToString(hexCorners(x, y, HEX_SIZE + 17))}
+                            />
+                        ))}
+                    </g>
+
+                    {/* Pale turquoise shoreline foam rim */}
+                    <g fill="#67c7e2" opacity="0.26">
+                        {hexPixelCenters.map(({ hex, x, y }) => (
+                            <polygon
+                                key={`foam-${hex.id}`}
+                                points={pointsToString(hexCorners(x, y, HEX_SIZE + 20))}
+                            />
+                        ))}
+                    </g>
+
+                    {/* Dark walnut outer beveled frame */}
+                    <g fill="#422915">
+                        {hexPixelCenters.map(({ hex, x, y }) => (
+                            <polygon
+                                key={`walnut-${hex.id}`}
+                                points={pointsToString(hexCorners(x, y, HEX_SIZE + 15))}
+                            />
+                        ))}
+                    </g>
+
+                    {/* Warm carved oak bevel */}
+                    <g fill="#7c522d">
+                        {hexPixelCenters.map(({ hex, x, y }) => (
+                            <polygon
+                                key={`oak-${hex.id}`}
+                                points={pointsToString(hexCorners(x, y, HEX_SIZE + 11.2))}
+                            />
+                        ))}
+                    </g>
+
+                    {/* Warm parchment / sand coastline ring */}
+                    <g fill="#d9be8d">
+                        {hexPixelCenters.map(({ hex, x, y }) => (
+                            <polygon
+                                key={`sand-${hex.id}`}
+                                points={pointsToString(hexCorners(x, y, HEX_SIZE + 6.4))}
+                            />
+                        ))}
+                    </g>
+                </g>
+
+                {/* 3. Coastal Harbor Piers & Badges */}
+                <g className="harbor-layer">
+                    {harborLayouts.map(harbor => (
+                        <HarborPier
+                            key={`harbor-${harbor.edgeId}`}
+                            x1={harbor.x1}
+                            y1={harbor.y1}
+                            x2={harbor.x2}
+                            y2={harbor.y2}
+                            hx={harbor.hx}
+                            hy={harbor.hy}
+                            harborType={harbor.harborType}
+                        />
+                    ))}
+                </g>
+
+                {/* 4. Illustrated Terrain Hex Tiles */}
+                <g className="tiles-layer">
+                    {hexPixelCenters.map(({ hex, x, y }: { hex: Hex; x: number; y: number }) => (
                         <g key={hex.id} id={`hex-${hex.id}`}>
                             <HexTile
+                                hexId={hex.id}
                                 q={hex.q}
                                 r={hex.r}
                                 type={hex.type}
@@ -114,47 +634,95 @@ export function HexBoard({ gameState, myPlayerId, onVertexClick, onEdgeClick, on
                                 size={HEX_SIZE}
                                 numberToken={hex.numberToken}
                                 hasRobber={hex.hasRobber}
+                                isDiceMatch={lastRollSum !== null && hex.numberToken === lastRollSum}
+                                isRobberMovable={isRobberMovable}
                             />
                         </g>
-                    );
-                })}
+                    ))}
+                </g>
 
-                {/* 3. Roads Rendering */}
-                {edges.filter((e: Edge) => e.road).map((e: Edge) => (
-                    <RoadPiece
-                        key={e.id}
-                        edge={e}
-                        allVertices={vertices}
-                        color={gameState.players.find(p => p.id === e.road!.playerId)?.color || "gray"}
-                    />
-                ))}
+                {/* 5. Roads */}
+                <g className="roads-layer">
+                    {edges
+                        .filter((e: Edge) => e.road)
+                        .map((e: Edge) => (
+                            <RoadPiece
+                                key={e.id}
+                                edge={e}
+                                allVertices={vertices}
+                                color={playerColorById.get(e.road!.playerId) || "#64748b"}
+                            />
+                        ))}
+                </g>
 
-                {/* 4. Buildings Rendering */}
-                {vertices.filter((v: Vertex) => v.building).map((v: Vertex) => (
-                    v.building!.type === "settlement" ? (
-                        <SettlementPiece
-                            key={v.id}
-                            vertex={v}
-                            color={gameState.players.find(p => p.id === v.building!.playerId)?.color || "gray"}
-                        />
-                    ) : (
-                        <CityPiece
-                            key={v.id}
-                            vertex={v}
-                            color={gameState.players.find(p => p.id === v.building!.playerId)?.color || "gray"}
-                        />
-                    )
-                ))}
+                {/* 6. Settlements & Cities */}
+                <g className="buildings-layer">
+                    {vertices
+                        .filter((v: Vertex) => v.building)
+                        .map((v: Vertex) => {
+                            const color = playerColorById.get(v.building!.playerId) || "#64748b";
+                            return v.building!.type === "settlement" ? (
+                                <SettlementPiece key={v.id} vertex={v} color={color} />
+                            ) : (
+                                <CityPiece key={v.id} vertex={v} color={color} />
+                            );
+                        })}
+                </g>
 
-                {/* 5. Overlay layer for interactions */}
+                {/* 7. Interactive Legal-Move Highlights & Ghost Previews */}
                 <BoardOverlay
                     state={gameState}
                     myPlayerId={myPlayerId}
                     onVertexClick={onVertexClick}
                     onEdgeClick={onEdgeClick}
                     onHexClick={onHexClick}
+                    interactive={isInteractive}
                 />
             </svg>
+
+            {/* Floating Zoom Controls */}
+            {showZoomControls !== false && (
+                <div
+                    className={`board-zoom-controls${compact ? " board-zoom-controls--compact" : ""}`}
+                    aria-label="Board zoom controls"
+                >
+                    <button
+                        type="button"
+                        className="board-zoom-btn"
+                        onClick={() => handleZoomBy(ZOOM_STEP)}
+                        disabled={view.zoom >= MAX_ZOOM - 0.01}
+                        title="Zoom in"
+                        aria-label="Zoom in"
+                    >
+                        <Plus size={compact ? 13 : 15} strokeWidth={2.5} />
+                    </button>
+                    {!compact && (
+                        <div className="board-zoom-label" title="Current zoom">
+                            {Math.round(view.zoom * 100)}%
+                        </div>
+                    )}
+                    <button
+                        type="button"
+                        className="board-zoom-btn"
+                        onClick={() => handleZoomBy(-ZOOM_STEP)}
+                        disabled={view.zoom <= MIN_ZOOM + 0.01}
+                        title="Zoom out"
+                        aria-label="Zoom out"
+                    >
+                        <Minus size={compact ? 13 : 15} strokeWidth={2.5} />
+                    </button>
+                    <button
+                        type="button"
+                        className="board-zoom-btn"
+                        onClick={handleResetView}
+                        disabled={isDefaultView}
+                        title="Reset view"
+                        aria-label="Reset view"
+                    >
+                        <RotateCcw size={compact ? 12 : 13} strokeWidth={2.4} />
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
