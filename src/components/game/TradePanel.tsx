@@ -10,6 +10,7 @@ import {
 import {
   GameAction,
   GameState,
+  Player,
   RESOURCE_TYPES,
   ResourceInput,
   ResourceType,
@@ -94,6 +95,7 @@ function TradeSlot({
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
                 e.stopPropagation();
                 onDec();
               }
@@ -111,11 +113,13 @@ function TradeSlot({
 function IncomingOfferCard({
   offer,
   myId,
+  me,
   players,
   onDispatch,
 }: {
   offer: TradeOffer;
   myId: string;
+  me: Player;
   players: GameState["players"];
   onDispatch: (a: GameAction) => void;
 }) {
@@ -123,6 +127,13 @@ function IncomingOfferCard({
   const isMyOffer = offer.fromPlayerId === myId;
   const offeror = players.find((p) => p.id === offer.fromPlayerId);
   const offerorName = offeror?.name ?? "?";
+  const declinedCount = offer.rejectedByPlayerIds?.length ?? 0;
+  const eligibleOpponents = players.filter(
+    (p) => p.id !== offer.fromPlayerId && p.isConnected !== false
+  ).length;
+  const canAffordRequest = RESOURCE_TYPES.every(
+    (r) => (me.resources[r] || 0) >= (offer.request[r] || 0)
+  );
 
   const renderBundle = (bundle: ResourceInput) =>
     (Object.entries(bundle) as [ResourceType, number][])
@@ -170,23 +181,45 @@ function IncomingOfferCard({
         <div className="flex gap-1 flex-wrap">{renderBundle(offer.request)}</div>
       </div>
 
+      {isMyOffer && declinedCount > 0 && (
+        <span className="text-[10px] font-bold text-red-200/85">
+          {t("trade.declinedCount", {
+            n: declinedCount,
+            total: Math.max(declinedCount, eligibleOpponents),
+          })}
+        </span>
+      )}
+
       {!isMyOffer && (
-        <div className="grid grid-cols-2 gap-2 mt-0.5">
-          <button
-            type="button"
-            onClick={() => onDispatch({ type: "ACCEPT_TRADE", offerId: offer.id })}
-            className="py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-black text-[11px] text-white uppercase tracking-wider transition-colors"
-          >
-            {t("trade.accept")}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDispatch({ type: "REJECT_TRADE", offerId: offer.id })}
-            className="py-1.5 bg-red-600/30 hover:bg-red-600/50 border border-red-400/30 rounded-xl font-black text-[11px] text-red-100 uppercase tracking-wider transition-colors"
-          >
-            {t("trade.decline")}
-          </button>
-        </div>
+        <>
+          {!canAffordRequest && (
+            <span className="text-[10px] text-amber-200/75 leading-snug">
+              {t("trade.cannotAfford")}
+            </span>
+          )}
+          <div className="grid grid-cols-2 gap-2 mt-0.5">
+            <button
+              type="button"
+              disabled={!canAffordRequest}
+              title={!canAffordRequest ? t("trade.cannotAfford") : undefined}
+              onClick={() => onDispatch({ type: "ACCEPT_TRADE", offerId: offer.id })}
+              className={`py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-colors ${
+                canAffordRequest
+                  ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                  : "bg-white/10 text-white/30 cursor-not-allowed border border-white/10"
+              }`}
+            >
+              {t("trade.accept")}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDispatch({ type: "REJECT_TRADE", offerId: offer.id })}
+              className="py-1.5 bg-red-600/30 hover:bg-red-600/50 border border-red-400/30 rounded-xl font-black text-[11px] text-red-100 uppercase tracking-wider transition-colors"
+            >
+              {t("trade.decline")}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -211,15 +244,43 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  // Auto-open when another player sends a trade offer
+  const offer = state.pendingTradeOffer;
+  const myDeclined = Boolean(
+    offer &&
+      offer.fromPlayerId !== myPlayerId &&
+      offer.rejectedByPlayerIds?.includes(myPlayerId)
+  );
+  const visiblePendingOffer = offer && !myDeclined ? offer : null;
+  const lastOpenedOfferIdRef = useRef<string | null>(null);
+  const wasDeclinedRef = useRef(false);
+
+  // Auto-open when another player sends a new trade offer; auto-close immediately once viewer declines it
   useEffect(() => {
-    if (
-      state.pendingTradeOffer &&
-      state.pendingTradeOffer.fromPlayerId !== myPlayerId
-    ) {
+    if (!offer) {
+      lastOpenedOfferIdRef.current = null;
+      wasDeclinedRef.current = false;
+      return;
+    }
+
+    if (offer.fromPlayerId === myPlayerId) {
+      wasDeclinedRef.current = false;
+      return;
+    }
+
+    if (myDeclined) {
+      if (!wasDeclinedRef.current) {
+        wasDeclinedRef.current = true;
+        setOpen(false);
+      }
+      return;
+    }
+
+    wasDeclinedRef.current = false;
+    if (lastOpenedOfferIdRef.current !== offer.id) {
+      lastOpenedOfferIdRef.current = offer.id;
       setOpen(true);
     }
-  }, [state.pendingTradeOffer, myPlayerId]);
+  }, [offer, myDeclined, myPlayerId]);
 
   const me = state.players.find((p) => p.id === myPlayerId);
   if (!me) return null;
@@ -273,7 +334,8 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
     bankEffectiveOffers === totalGetAmt;
   const playerTradeValid = isMyTurn && canAffordGive && hasGive && hasGet;
   const canOfferToPlayers = state.players.some((p) => p.id !== myPlayerId);
-  const hasPendingOffer = Boolean(state.pendingTradeOffer);
+  const hasAnyPendingOffer = Boolean(offer);
+  const hasVisiblePendingOffer = Boolean(visiblePendingOffer);
 
   const handleBankTrade = () => {
     if (!bankTradeValid) return;
@@ -282,13 +344,13 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
   };
 
   const handleOfferTrade = () => {
-    if (!playerTradeValid || !canOfferToPlayers || hasPendingOffer) return;
+    if (!playerTradeValid || !canOfferToPlayers || hasAnyPendingOffer) return;
     onDispatch({ type: "OFFER_TRADE", offer: giveCounts, request: getCounts });
     handleClear();
   };
 
-  const triggerText = hasPendingOffer
-    ? state.pendingTradeOffer!.fromPlayerId === myPlayerId
+  const triggerText = visiblePendingOffer
+    ? visiblePendingOffer.fromPlayerId === myPlayerId
       ? t("trade.offerSent")
       : t("trade.incoming")
     : t("trade.button");
@@ -302,7 +364,7 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
         className={`relative flex flex-col items-center justify-center gap-0.5 px-2 xl:px-3 py-1.5 min-w-[48px] xl:min-w-[60px] h-[46px] xl:h-[50px] rounded-xl font-outfit font-bold transition-all border ${
           open
             ? "bg-sky-500/25 border-sky-400 text-sky-100 shadow-lg"
-            : hasPendingOffer
+            : hasVisiblePendingOffer
             ? "bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse"
             : "bg-slate-900/75 border-amber-200/25 text-amber-100/85 hover:border-amber-300/55 hover:text-amber-50"
         }`}
@@ -311,7 +373,7 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
         <span className="text-[8px] xl:text-[9px] uppercase tracking-wider leading-none whitespace-nowrap">
           {triggerText}
         </span>
-        {hasPendingOffer && (
+        {hasVisiblePendingOffer && (
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border border-slate-950" />
         )}
       </button>
@@ -347,10 +409,11 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
             </div>
           </div>
 
-          {state.pendingTradeOffer && (
+          {visiblePendingOffer && (
             <IncomingOfferCard
-              offer={state.pendingTradeOffer}
+              offer={visiblePendingOffer}
               myId={myPlayerId}
+              me={me}
               players={state.players}
               onDispatch={onDispatch}
             />
@@ -433,9 +496,9 @@ export function TradePanel({ state, myPlayerId, onDispatch }: Props) {
             <button
               type="button"
               onClick={handleOfferTrade}
-              disabled={!playerTradeValid || !canOfferToPlayers || hasPendingOffer}
+              disabled={!playerTradeValid || !canOfferToPlayers || hasAnyPendingOffer}
               className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl font-outfit font-black text-xs uppercase tracking-wider transition-all ${
-                playerTradeValid && canOfferToPlayers && !hasPendingOffer
+                playerTradeValid && canOfferToPlayers && !hasAnyPendingOffer
                   ? "gold-btn"
                   : "bg-white/5 text-white/25 cursor-not-allowed border border-white/5"
               }`}

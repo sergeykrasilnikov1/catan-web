@@ -46,12 +46,13 @@ const ru = {
   "dev.knight": "Рыцарь",
   "dev.knight.desc": "Переставьте разбойника и заберите 1 карту у соседа.",
   "dev.knight.hint": "Выберите гекс на поле, чтобы переместить разбойника.",
-  "dev.knight.beforeRollHint": "Внимание: если сыграть рыцаря до броска кубиков, бросок будет пропущен.",
+  "dev.knight.beforeRollHint": "Подсказка: рыцарь сначала переставит разбойника — бросок кубиков останется за вами.",
   "dev.road_building": "Строительство дорог",
   "dev.road_building.desc": "Постройте 2 дороги бесплатно.",
   "dev.road_building.hint": "После нажатия выберите 2 свободных ребра на поле.",
   "dev.year_of_plenty": "Изобилие",
   "dev.year_of_plenty.desc": "Возьмите любые 2 карты ресурсов из банка.",
+  "dev.year_of_plenty.bankEmpty": "В банке недостаточно ресурсов (нужно минимум 2 карты).",
   "dev.monopoly": "Монополия",
   "dev.monopoly.desc": "Все соперники отдают вам все свои карты выбранного ресурса.",
   "dev.victory_point": "Победное очко",
@@ -238,6 +239,15 @@ const ru = {
   "trade.ratesLabel": "Ваши курсы:",
   "trade.ratioHint": "Нужно {need} · выбрано {have}",
   "trade.bankNeedMore": "Выберите кратное курсу число карт для обмена с банком",
+  "trade.declinedCount": "Отклонили: {n} / {total}",
+  "trade.cannotAfford": "Недостаточно ресурсов для обмена",
+
+  // Board controls
+  "board.zoomControls": "Управление масштабом",
+  "board.zoomIn": "Приблизить",
+  "board.zoomOut": "Отдалить",
+  "board.zoomCurrent": "Текущий масштаб",
+  "board.resetView": "Сбросить вид",
 
   // Discard modal
   "discard.title": "Нападение разбойников!",
@@ -246,6 +256,8 @@ const ru = {
   "discard.autoFill": "Заполнить автоматически",
   "discard.reset": "Сбросить выбор",
   "discard.confirm": "Сбросить карты",
+  "discard.removeAria": "Убрать {res}",
+  "discard.addAria": "Сбросить {res}",
 
   // Robber victim modal
   "robber.title": "Выберите цель грабежа",
@@ -382,12 +394,13 @@ const en: Record<keyof typeof ru, string> = {
   "dev.knight": "Knight",
   "dev.knight.desc": "Move the robber and steal 1 random card from an adjacent player.",
   "dev.knight.hint": "Click a hex on the board to place the robber.",
-  "dev.knight.beforeRollHint": "Note: playing a Knight before rolling skips the dice roll this turn.",
+  "dev.knight.beforeRollHint": "Tip: playing a Knight before rolling moves the robber first — you will still roll the dice afterward.",
   "dev.road_building": "Road Building",
   "dev.road_building.desc": "Build 2 roads for free.",
   "dev.road_building.hint": "After clicking, select 2 legal road edges on the board.",
   "dev.year_of_plenty": "Year of Plenty",
   "dev.year_of_plenty.desc": "Take any 2 resource cards from the bank.",
+  "dev.year_of_plenty.bankEmpty": "Not enough resources left in the bank (need at least 2 cards).",
   "dev.monopoly": "Monopoly",
   "dev.monopoly.desc": "All other players give you ALL their cards of the chosen resource.",
   "dev.victory_point": "Victory Point",
@@ -574,6 +587,15 @@ const en: Record<keyof typeof ru, string> = {
   "trade.ratesLabel": "Your rates:",
   "trade.ratioHint": "Need {need} · picked {have}",
   "trade.bankNeedMore": "Select multiples matching your harbor rate for a bank trade",
+  "trade.declinedCount": "Declined: {n} / {total}",
+  "trade.cannotAfford": "Not enough resources to accept",
+
+  // Board controls
+  "board.zoomControls": "Board zoom controls",
+  "board.zoomIn": "Zoom in",
+  "board.zoomOut": "Zoom out",
+  "board.zoomCurrent": "Current zoom",
+  "board.resetView": "Reset view",
 
   // Discard modal
   "discard.title": "Robber Attack!",
@@ -582,6 +604,8 @@ const en: Record<keyof typeof ru, string> = {
   "discard.autoFill": "Auto-Fill",
   "discard.reset": "Reset",
   "discard.confirm": "Confirm Discard",
+  "discard.removeAria": "Remove {res}",
+  "discard.addAria": "Discard {res}",
 
   // Robber victim modal
   "robber.title": "Choose a Victim",

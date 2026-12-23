@@ -191,6 +191,7 @@ export function generateBoard(expansionMode: "base" | "5-6" | "7-8" = "base"): {
 
                 // 2. Assign terrains and tokens along the spiral
                 let tokenIdx = 0;
+                let robberPlaced = false;
                 for (let i = 0; i < spiralCoords.length; i++) {
                     const coord = spiralCoords[i];
                     const hex = hexes.find(h => h.q === coord.q && h.r === coord.r)!;
@@ -198,7 +199,12 @@ export function generateBoard(expansionMode: "base" | "5-6" | "7-8" = "base"): {
 
                     if (hex.type === "desert") {
                         hex.numberToken = null;
-                        hex.hasRobber = true;
+                        if (!robberPlaced) {
+                            hex.hasRobber = true;
+                            robberPlaced = true;
+                        } else {
+                            hex.hasRobber = false;
+                        }
                     } else {
                         hex.numberToken = tokenSequence[tokenIdx++];
                         hex.hasRobber = false;
@@ -223,9 +229,15 @@ export function generateBoard(expansionMode: "base" | "5-6" | "7-8" = "base"): {
                 }
                 terrains = shuffleArray(terrains);
 
+                let robberPlaced = false;
                 for (let i = 0; i < hexes.length; i++) {
                     hexes[i].type = terrains[i];
-                    hexes[i].hasRobber = terrains[i] === "desert";
+                    if (terrains[i] === "desert" && !robberPlaced) {
+                        hexes[i].hasRobber = true;
+                        robberPlaced = true;
+                    } else {
+                        hexes[i].hasRobber = false;
+                    }
                     hexes[i].numberToken = null;
                 }
 

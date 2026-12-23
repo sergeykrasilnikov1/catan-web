@@ -170,6 +170,12 @@ describe('Board Generation', () => {
         const ids = board.hexes.map(h => h.id);
         expect(new Set(ids).size).toBe(ids.length);
       });
+
+      it('has exactly one robber placed on a desert hex', () => {
+        const robberHexes = board.hexes.filter(h => h.hasRobber);
+        expect(robberHexes).toHaveLength(1);
+        expect(robberHexes[0].type).toBe('desert');
+      });
     }
   );
 });

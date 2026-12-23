@@ -156,7 +156,7 @@ export function GameLog({ log, players }: Props) {
         {recentLog.map((entry, idx) => {
           const p = players.find((x) => x.id === entry.playerId);
           return (
-            <div key={idx} className="flex gap-1.5 items-start">
+            <div key={log.length - recentLog.length + idx} className="flex gap-1.5 items-start">
               {p ? (
                 <div className="min-w-0">
                   <span style={{ color: p.color }} className="font-bold mr-1">

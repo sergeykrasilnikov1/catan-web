@@ -11,8 +11,9 @@ export function calculateLongestRoad(playerId: string, edges: Edge[], vertices: 
         maxLength = Math.max(maxLength, currentLength);
 
         const vertexNode = vertices.find(node => node.id === v);
-        // If opponent building is here, we can't continue 'through' it
-        if (vertexNode && vertexNode.building && vertexNode.building.playerId !== playerId) {
+        // If opponent building is here mid-path, we can't continue 'through' it.
+        // Allow starting a DFS from an opponent building so segments bounded on both ends are counted.
+        if (currentLength > 0 && vertexNode && vertexNode.building && vertexNode.building.playerId !== playerId) {
             return;
         }
 
@@ -97,7 +98,7 @@ export function updateLongestRoad(state: GameState): GameState {
 
     // Apply state
     state.longestRoadPlayerId = newLongestId;
-    state.longestRoadLength = newLongestId ? newLongestLength : 4;
+    state.longestRoadLength = newLongestId ? newLongestLength : Math.max(4, newLongestLength);
     for (const p of state.players) {
         p.hasLongestRoad = p.id === newLongestId;
     }

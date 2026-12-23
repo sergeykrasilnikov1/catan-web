@@ -19,6 +19,7 @@ interface Props {
     onEdgeClick: (id: number) => void;
     onHexClick: (id: number) => void;
     interactive?: boolean;
+    knightMode?: boolean;
 }
 
 const ROAD_COST = { wood: 1, brick: 1 } as const;
@@ -32,6 +33,7 @@ export function BoardOverlay({
     onEdgeClick,
     onHexClick,
     interactive = true,
+    knightMode = false,
 }: Props) {
     const [hoveredEdgeId, setHoveredEdgeId] = useState<number | null>(null);
     const [hoveredVertexId, setHoveredVertexId] = useState<number | null>(null);
@@ -55,12 +57,13 @@ export function BoardOverlay({
     const myPlayerColor = me?.color || "#f8fafc";
 
     const legalRobberHexIds = useMemo(() => {
-        if (!isMyTurn || state.phase !== "move_robber") return [];
+        if (!isMyTurn) return [];
+        if (state.phase !== "move_robber" && !knightMode) return [];
         return state.hexes.filter(h => isValidRobberPlacement(h.id, state)).map(h => h.id);
-    }, [isMyTurn, state]);
+    }, [isMyTurn, state, knightMode]);
 
     const legalEdges = useMemo(() => {
-        if (!isMyTurn || !me) return [];
+        if (!isMyTurn || !me || knightMode) return [];
         if (state.phase === "initial_road") {
             // Prefer edges connected to a freshly placed settlement with no road yet
             const unlinkedSettlementEdgeIds = new Set<number>();
@@ -90,10 +93,10 @@ export function BoardOverlay({
         }
 
         return [];
-    }, [isMyTurn, me, state, myPlayerId]);
+    }, [isMyTurn, me, state, myPlayerId, knightMode]);
 
     const legalSettlementVertexIds = useMemo(() => {
-        if (!isMyTurn || !me) return new Set<number>();
+        if (!isMyTurn || !me || knightMode) return new Set<number>();
         if (state.phase === "initial_settlement") {
             return new Set(
                 state.vertices
@@ -110,10 +113,10 @@ export function BoardOverlay({
             );
         }
         return new Set<number>();
-    }, [isMyTurn, me, state, myPlayerId]);
+    }, [isMyTurn, me, state, myPlayerId, knightMode]);
 
     const legalCityVertexIds = useMemo(() => {
-        if (!isMyTurn || !me) return new Set<number>();
+        if (!isMyTurn || !me || knightMode) return new Set<number>();
         if (state.phase !== "action" && state.phase !== "special_building") return new Set<number>();
         if (me.citiesBuilt >= 4 || !canAfford(CITY_COST, me)) return new Set<number>();
         return new Set(
@@ -121,7 +124,7 @@ export function BoardOverlay({
                 .filter(v => isValidCityPlacement(v.id, state, myPlayerId))
                 .map(v => v.id)
         );
-    }, [isMyTurn, me, state, myPlayerId]);
+    }, [isMyTurn, me, state, myPlayerId, knightMode]);
 
     if (!isMyTurn) return null;
 

@@ -36,13 +36,21 @@ export function distributeResources(roll: number, state: GameState): void {
         }
     }
 
-    // Check bank limits: if bank doesn't have enough, nobody gets that resource
+    // Check bank limits: if bank doesn't have enough:
+    // - If exactly 1 player needs the resource, give them whatever remains in the bank.
+    // - If 2+ players need the resource, nobody gets that resource.
     for (const [res, total] of Object.entries(totalNeeded)) {
         const r = res as ResourceType;
         const bankHas = state.bank[r];
         if (bankHas < total) {
-            for (const p of state.players) {
-                distribution[p.id][r] = 0;
+            const needingPlayers = state.players.filter(p => distribution[p.id][r] > 0);
+            if (needingPlayers.length === 1 && bankHas > 0) {
+                distribution[needingPlayers[0].id][r] = bankHas;
+                state.bank[r] = 0;
+            } else {
+                for (const p of state.players) {
+                    distribution[p.id][r] = 0;
+                }
             }
         } else {
             state.bank[r] -= total;
@@ -62,10 +70,18 @@ export function distributeResources(roll: number, state: GameState): void {
         }
     }
 
-    const finalLogs = distributionLog.filter(log => {
-        const playerReceivedTotal = distribution[log.playerId][log.resource];
-        return playerReceivedTotal > 0;
+    const remainingToLog: Record<string, ResourceBundle> = {};
+    state.players.forEach(p => {
+        remainingToLog[p.id] = { ...distribution[p.id] };
     });
+    const finalLogs: { hexId: number; playerId: string; resource: ResourceType; amount: number }[] = [];
+    for (const log of distributionLog) {
+        const rem = remainingToLog[log.playerId][log.resource];
+        if (rem <= 0) continue;
+        const loggedAmt = Math.min(log.amount, rem);
+        remainingToLog[log.playerId][log.resource] -= loggedAmt;
+        finalLogs.push({ ...log, amount: loggedAmt });
+    }
 
     if (finalLogs.length > 0) {
         state.lastDistribution = {

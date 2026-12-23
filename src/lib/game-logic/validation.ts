@@ -71,6 +71,21 @@ export function isValidRoadPlacement(edgeId: number, state: GameState, playerId:
     const edge = state.edges.find(e => e.id === edgeId);
     if (!edge || edge.road) return false;
 
+    // During initial placement, if the player has a settlement with no adjacent own road yet,
+    // the road must attach directly to THAT settlement (prevents attaching Round-2 road to Round-1 settlement).
+    if (state.phase === "initial_road") {
+        const unroadedSettlement = state.vertices.find(v => {
+            if (v.building?.playerId !== playerId) return false;
+            return !v.adjacentEdgeIds.some(adjEdgeId => {
+                const adjEdge = state.edges.find(e => e.id === adjEdgeId);
+                return adjEdge?.road?.playerId === playerId;
+            });
+        });
+        if (unroadedSettlement && !edge.vertexIds.includes(unroadedSettlement.id)) {
+            return false;
+        }
+    }
+
     // Must connect to own road or own building
     const [v1, v2] = edge.vertexIds.map(id => state.vertices.find(v => v.id === id)!);
 

@@ -172,7 +172,7 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
                     onClick={() => dec(res)}
                     disabled={sel === 0}
                     className="w-7 h-7 rounded-lg bg-slate-950/70 hover:bg-slate-800 disabled:opacity-25 flex items-center justify-center text-white border border-white/10 transition-colors"
-                    aria-label={`Remove ${res}`}
+                    aria-label={t("discard.removeAria", { res: t(`res.${res}`) })}
                   >
                     <Minus size={12} strokeWidth={3} />
                   </button>
@@ -184,7 +184,7 @@ export function DiscardModal({ state, myPlayerId, onDiscard }: Props) {
                     onClick={() => inc(res)}
                     disabled={!canInc}
                     className="w-7 h-7 rounded-lg bg-red-500/30 hover:bg-red-500/50 disabled:opacity-25 flex items-center justify-center text-white border border-red-400/30 transition-colors"
-                    aria-label={`Discard ${res}`}
+                    aria-label={t("discard.addAria", { res: t(`res.${res}`) })}
                   >
                     <Plus size={12} strokeWidth={3} />
                   </button>

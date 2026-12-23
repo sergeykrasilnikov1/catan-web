@@ -160,14 +160,15 @@ export default function App() {
 
   useSoundEffects(gameState, viewerPlayerId);
 
-  // Clear local selection state when phase/turn/viewer changes
+  // Clear local selection state when phase/turn/status/viewer changes
   useEffect(() => {
     setPlacementMode(null);
     setPendingRobber(null);
+    setDevCardModal(null);
     if (!gameState || gameState.phase !== "action") {
       setPendingDevCard((prev) => (prev === "knight" && gameState?.phase === "roll" ? prev : null));
     }
-  }, [gameState?.phase, gameState?.currentPlayerId, viewerPlayerId]);
+  }, [gameState?.phase, gameState?.status, gameState?.currentPlayerId, viewerPlayerId]);
 
   // Auto-clear road_building mode once freeRoadsRemaining drops to 0
   useEffect(() => {
@@ -860,6 +861,7 @@ export default function App() {
           <HexBoard
             gameState={gameState}
             myPlayerId={viewerPlayerId}
+            knightMode={pendingDevCard === "knight"}
             onVertexClick={handleVertexClick}
             onEdgeClick={handleEdgeClick}
             onHexClick={handleHexClick}

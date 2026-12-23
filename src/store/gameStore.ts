@@ -15,6 +15,7 @@ import {
 import { applyAction } from "@/lib/game-logic/actions";
 import { generateBoard, shuffleArray, shuffleDevCards } from "@/lib/game-logic/board";
 import { canAfford, isPlayerTurn, isValidPhase } from "@/lib/game-logic/validation";
+import { checkWinCondition } from "@/lib/game-logic/victory";
 import {
   ChatMessage,
   ConnectionStatus,
@@ -257,6 +258,13 @@ function applyBuyDevCard(
     text: "bought a development card",
     playerId,
   });
+
+  const winner = checkWinCondition(newState);
+  if (winner && newState.status === "playing" && newState.phase !== "special_building") {
+    newState.status = "finished";
+    newState.winnerId = winner;
+    newState.log.push({ timestamp: Date.now(), text: "won the game!", playerId: winner });
+  }
 
   if (newState.log.length > 200) {
     newState.log = newState.log.slice(-200);

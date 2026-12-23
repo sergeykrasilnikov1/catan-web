@@ -31,19 +31,67 @@ export function DevCardModal({
   const [selectedResource, setSelectedResource] = useState<ResourceType | null>(null);
   const [selectedResources, setSelectedResources] = useState<ResourceType[]>([]);
 
+  const totalBankAvailable = RESOURCE_TYPES.reduce(
+    (sum, r) => sum + Math.max(0, state.bank[r] ?? 0),
+    0
+  );
+
   useEffect(() => {
     setSelectedResource(null);
     setSelectedResources([]);
   }, [cardType]);
 
+  // Keep Year of Plenty selection strictly within current bank stock
+  useEffect(() => {
+    if (cardType !== "year_of_plenty") return;
+    if (totalBankAvailable < 2) {
+      setSelectedResources((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    setSelectedResources((prev) => {
+      const used: Partial<Record<ResourceType, number>> = {};
+      const next: ResourceType[] = [];
+      for (const r of prev) {
+        const avail = Math.max(0, state.bank[r] ?? 0);
+        const already = used[r] ?? 0;
+        if (already < avail && next.length < 2) {
+          used[r] = already + 1;
+          next.push(r);
+        }
+      }
+      if (next.length === prev.length && next.every((r, i) => r === prev[i])) {
+        return prev;
+      }
+      return next;
+    });
+  }, [cardType, state.bank, totalBankAvailable]);
+
   if (!cardType) return null;
 
   const toggleResource2 = (res: ResourceType) => {
+    if (totalBankAvailable < 2) return;
+    const bankAvail = Math.max(0, state.bank[res] ?? 0);
+    if (bankAvail <= 0) return;
+
     setSelectedResources((prev) => {
-      if (prev.length >= 2) {
-        return [prev[1], res];
+      const count = prev.filter((r) => r === res).length;
+      // Deselect one instance when already at this resource's bank cap (e.g. bankAvail === 1 && count === 1) or at 2
+      if (count >= bankAvail) {
+        const idx = prev.indexOf(res);
+        return idx >= 0 ? prev.filter((_, i) => i !== idx) : prev;
       }
-      return [...prev, res];
+      if (prev.length < 2) {
+        return [...prev, res];
+      }
+      // Replace the first non-matching slot so players can pick 2 of the same resource when bankAvail >= 2
+      const replaceIdx = prev.findIndex((r) => r !== res);
+      if (replaceIdx >= 0) {
+        const next = [...prev];
+        next.splice(replaceIdx, 1);
+        next.push(res);
+        return next;
+      }
+      return prev;
     });
   };
 
@@ -63,7 +111,7 @@ export function DevCardModal({
               {t("dev.knight.hint")}
             </div>
             {state.phase === "roll" && (
-              <div className="text-xs text-red-200 bg-red-500/15 border border-red-400/30 rounded-xl p-3 mb-4">
+              <div className="text-xs text-sky-200 bg-sky-500/12 border border-sky-400/30 rounded-xl p-3 mb-4">
                 {t("dev.knight.beforeRollHint")}
               </div>
             )}
@@ -124,7 +172,15 @@ export function DevCardModal({
           </div>
         );
 
-      case "year_of_plenty":
+      case "year_of_plenty": {
+        const canConfirmYoP =
+          totalBankAvailable >= 2 &&
+          selectedResources.length === 2 &&
+          RESOURCE_TYPES.every(
+            (r) =>
+              selectedResources.filter((x) => x === r).length <=
+              Math.max(0, state.bank[r] ?? 0)
+          );
         return (
           <div className="text-center">
             <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
@@ -136,16 +192,21 @@ export function DevCardModal({
             <p className="text-sm text-amber-100/75 mb-5">
               {t("dev.year_of_plenty.desc")}
             </p>
+            {totalBankAvailable < 2 && (
+              <div className="text-xs text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-xl p-3 mb-4">
+                {t("dev.year_of_plenty.bankEmpty")}
+              </div>
+            )}
             <div className="grid grid-cols-5 gap-2 mb-3">
               {RESOURCE_TYPES.map((res) => {
                 const count = selectedResources.filter((r) => r === res).length;
-                const bankAvail = state.bank[res] ?? 0;
-                const canPick = bankAvail > count;
+                const bankAvail = Math.max(0, state.bank[res] ?? 0);
+                const canPick = totalBankAvailable >= 2 && bankAvail > count;
                 return (
                   <button
                     key={res}
                     type="button"
-                    disabled={!canPick && count === 0}
+                    disabled={totalBankAvailable < 2 || (!canPick && count === 0)}
                     onClick={() => toggleResource2(res)}
                     className={`relative flex flex-col items-center gap-1.5 py-3 px-1 rounded-xl border transition-all ${
                       count > 0
@@ -171,7 +232,7 @@ export function DevCardModal({
             <button
               type="button"
               onClick={() => {
-                if (selectedResources.length === 2) {
+                if (canConfirmYoP) {
                   const resources: Partial<Record<ResourceType, number>> = {};
                   for (const r of selectedResources) {
                     resources[r] = (resources[r] || 0) + 1;
@@ -179,13 +240,14 @@ export function DevCardModal({
                   onConfirm({ type: "PLAY_YEAR_OF_PLENTY", resources });
                 }
               }}
-              disabled={selectedResources.length !== 2}
+              disabled={!canConfirmYoP}
               className="w-full py-3 rounded-xl font-outfit font-black uppercase tracking-wider text-sm bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-white/30 text-white border border-emerald-400/30 transition-all"
             >
               {t("dev.takeResources")}
             </button>
           </div>
         );
+      }
 
       case "road_building":
         return (

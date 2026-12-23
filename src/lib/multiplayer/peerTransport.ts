@@ -324,6 +324,18 @@ export class PeerJsGuestTransport implements GuestTransport {
       peer.on("disconnected", () => {
         if (this.closed || !settled) return;
         this.callbacks.onStatusChange?.("reconnecting");
+        try {
+          if (!peer.destroyed) {
+            peer.reconnect();
+          }
+        } catch {
+          // Ignore reconnect errors; close/error handler will surface failures
+        }
+      });
+
+      peer.on("close", () => {
+        if (this.closed) return;
+        this.callbacks.onStatusChange?.("disconnected");
       });
 
       peer.on("error", fail);

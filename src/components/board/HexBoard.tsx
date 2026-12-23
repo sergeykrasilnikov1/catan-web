@@ -24,6 +24,7 @@ import {
     Plus,
     RotateCcw,
 } from "lucide-react";
+import { useI18n } from "@/i18n";
 import "../../styles/board.css";
 
 interface Props {
@@ -35,6 +36,7 @@ interface Props {
     compact?: boolean;
     showZoomControls?: boolean;
     interactive?: boolean;
+    knightMode?: boolean;
 }
 
 const MIN_ZOOM = 0.75;
@@ -233,13 +235,16 @@ export function HexBoard({
     compact = false,
     showZoomControls = true,
     interactive,
+    knightMode = false,
 }: Props) {
+    const { t } = useI18n();
     const { hexes, vertices, edges } = gameState;
     const isInteractive =
         interactive ?? (gameState.status !== "lobby" && gameState.status !== "finished");
 
     const containerRef = useRef<HTMLDivElement | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
+    const suppressTimerRef = useRef<number | null>(null);
     const dragRef = useRef<{
         active: boolean;
         pointerId: number;
@@ -373,12 +378,25 @@ export function HexBoard({
         }
     };
 
+    useEffect(() => {
+        return () => {
+            if (suppressTimerRef.current !== null) {
+                window.clearTimeout(suppressTimerRef.current);
+                suppressTimerRef.current = null;
+            }
+        };
+    }, []);
+
     const handlePointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
         const drag = dragRef.current;
         if (!drag.active || drag.pointerId !== e.pointerId) return;
         if (drag.moved) {
             suppressClickRef.current = true;
-            setTimeout(() => {
+            if (suppressTimerRef.current !== null) {
+                window.clearTimeout(suppressTimerRef.current);
+            }
+            suppressTimerRef.current = window.setTimeout(() => {
+                suppressTimerRef.current = null;
                 suppressClickRef.current = false;
             }, 0);
         }
@@ -418,7 +436,7 @@ export function HexBoard({
         : gameState.currentPlayerId;
     const isRobberMovable =
         isInteractive &&
-        gameState.phase === "move_robber" &&
+        (gameState.phase === "move_robber" || knightMode) &&
         activePlayerId === myPlayerId;
 
     const compassRadius = Math.max(22, Math.min(34, bounds.width * 0.046));
@@ -677,6 +695,7 @@ export function HexBoard({
                     onEdgeClick={onEdgeClick}
                     onHexClick={onHexClick}
                     interactive={isInteractive}
+                    knightMode={knightMode}
                 />
             </svg>
 
@@ -684,20 +703,20 @@ export function HexBoard({
             {showZoomControls !== false && (
                 <div
                     className={`board-zoom-controls${compact ? " board-zoom-controls--compact" : ""}`}
-                    aria-label="Board zoom controls"
+                    aria-label={t("board.zoomControls")}
                 >
                     <button
                         type="button"
                         className="board-zoom-btn"
                         onClick={() => handleZoomBy(ZOOM_STEP)}
                         disabled={view.zoom >= MAX_ZOOM - 0.01}
-                        title="Zoom in"
-                        aria-label="Zoom in"
+                        title={t("board.zoomIn")}
+                        aria-label={t("board.zoomIn")}
                     >
                         <Plus size={compact ? 13 : 15} strokeWidth={2.5} />
                     </button>
                     {!compact && (
-                        <div className="board-zoom-label" title="Current zoom">
+                        <div className="board-zoom-label" title={t("board.zoomCurrent")}>
                             {Math.round(view.zoom * 100)}%
                         </div>
                     )}
@@ -706,8 +725,8 @@ export function HexBoard({
                         className="board-zoom-btn"
                         onClick={() => handleZoomBy(-ZOOM_STEP)}
                         disabled={view.zoom <= MIN_ZOOM + 0.01}
-                        title="Zoom out"
-                        aria-label="Zoom out"
+                        title={t("board.zoomOut")}
+                        aria-label={t("board.zoomOut")}
                     >
                         <Minus size={compact ? 13 : 15} strokeWidth={2.5} />
                     </button>
@@ -716,8 +735,8 @@ export function HexBoard({
                         className="board-zoom-btn"
                         onClick={handleResetView}
                         disabled={isDefaultView}
-                        title="Reset view"
-                        aria-label="Reset view"
+                        title={t("board.resetView")}
+                        aria-label={t("board.resetView")}
                     >
                         <RotateCcw size={compact ? 12 : 13} strokeWidth={2.4} />
                     </button>

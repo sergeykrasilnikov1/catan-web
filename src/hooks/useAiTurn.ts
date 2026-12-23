@@ -92,13 +92,10 @@ function resolveNextBotDecision(state: GameState): PendingDecision | null {
       (p) => p.id === state.pendingTradeOffer!.fromPlayerId
     );
     if (offerer && !offerer.isBot) {
-      const otherHumansExist = state.players.some(
-        (p) => !p.isBot && p.id !== offerer.id
-      );
-      // In multi-human hotseat, bots may accept favorable offers but won't kill
-      // the offer with an immediate rejection before other humans can respond.
+      // Each bot evaluates the offer once; REJECT_TRADE only clears pendingTradeOffer
+      // once all other connected players (humans and bots) have rejected.
       const tradeDecision = pickTradeResponder(state, {
-        allowReject: !otherHumansExist,
+        allowReject: true,
       });
       if (tradeDecision) {
         return {

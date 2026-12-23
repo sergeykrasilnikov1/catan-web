@@ -20,16 +20,15 @@ const DEV_ICONS: Record<DevCardType, React.ReactNode> = {
 export function DevCardHand({ state, myPlayerId, onPlayDevCard }: Props) {
   const { t } = useI18n();
   const me = state.players.find((p) => p.id === myPlayerId);
-  if (!me || !Array.isArray(me.devCards)) return null;
-
-  const isMyTurn = state.currentPlayerId === myPlayerId;
-  const isSpecialBuild = state.phase === "special_building";
+  const devCards = Array.isArray(me?.devCards) ? me.devCards : null;
+  const boughtThisTurn = me?.devCardsBoughtThisTurn;
 
   const cardsSummary = useMemo(() => {
-    const boughtSet = new Set(me.devCardsBoughtThisTurn ?? []);
+    if (!devCards) return [];
+    const boughtSet = new Set(boughtThisTurn ?? []);
     const counts = new Map<DevCardType, { total: number; playableCount: number }>();
 
-    me.devCards.forEach((card, index) => {
+    devCards.forEach((card, index) => {
       const prev = counts.get(card) ?? { total: 0, playableCount: 0 };
       prev.total += 1;
       if (!boughtSet.has(index)) {
@@ -39,7 +38,12 @@ export function DevCardHand({ state, myPlayerId, onPlayDevCard }: Props) {
     });
 
     return Array.from(counts.entries());
-  }, [me.devCards, me.devCardsBoughtThisTurn]);
+  }, [devCards, boughtThisTurn]);
+
+  if (!me || !devCards) return null;
+
+  const isMyTurn = state.currentPlayerId === myPlayerId;
+  const isSpecialBuild = state.phase === "special_building";
 
   if (cardsSummary.length === 0) {
     return (

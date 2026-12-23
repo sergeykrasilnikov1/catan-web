@@ -1,4 +1,4 @@
-import { GameState, GameAction, ResourceType, ResourceInput, getExpansionConfig } from "../types";
+import { GameState, GameAction, ResourceType, ResourceInput, RESOURCE_TYPES, getExpansionConfig } from "../types";
 import { isValidPhase, isPlayerTurn, isValidSettlementPlacement, isValidRoadPlacement, isValidCityPlacement, canAfford, isValidRobberPlacement } from "./validation";
 import { distributeResources, getHarborRates } from "./resources";
 import { updateLongestRoad, updateLargestArmy } from "./roads";
@@ -21,6 +21,16 @@ function findPlayableDevCard(player: GameState["players"][0], cardType: string):
     return player.devCards.findIndex((c, i) => c === cardType && !player.devCardsBoughtThisTurn.includes(i));
 }
 
+/** Validate that a resource payload contains only known resource keys and finite non-negative integers. */
+function isValidResourceInput(input: ResourceInput): boolean {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return false;
+    for (const [key, val] of Object.entries(input)) {
+        if (!RESOURCE_TYPES.includes(key as ResourceType)) return false;
+        if (val !== undefined && (!Number.isInteger(val) || val < 0)) return false;
+    }
+    return true;
+}
+
 /** Format a resource bundle for log display: "[2 wood] [1 ore]" */
 function formatResources(bundle: ResourceInput): string {
     return Object.entries(bundle).filter(([_, amt]) => (amt || 0) > 0).map(([res, amt]) => `[${amt} ${res}]`).join(" ");
@@ -33,6 +43,7 @@ function handleRollDice(newState: GameState, newPlayer: GameState["players"][0],
     const die2 = Math.floor(Math.random() * 6) + 1;
     const roll = die1 + die2;
     newState.lastDiceRoll = [die1, die2];
+    newState.pendingTradeOffer = null;
 
     newState.log.push({ timestamp: Date.now(), text: `rolled a ${roll}`, playerId });
 
@@ -58,6 +69,9 @@ function handleRollDice(newState: GameState, newPlayer: GameState["players"][0],
 function handleDiscardCards(action: Extract<GameAction, { type: "DISCARD_CARDS" }>, newState: GameState, newPlayer: GameState["players"][0], playerId: string): ActionResult {
     if (!newState.pendingDiscarders.includes(playerId)) {
         return { valid: false, error: "You don't need to discard." };
+    }
+    if (!isValidResourceInput(action.cards)) {
+        return { valid: false, error: "Invalid resource input." };
     }
 
     const totalCost = Object.values(action.cards).reduce((a, b) => a + (b || 0), 0);
@@ -92,8 +106,7 @@ function handleMoveRobber(action: Extract<GameAction, { type: "MOVE_ROBBER" }>, 
         return { valid: false, error: "Invalid hex for robber." };
     }
 
-    const prevHex = newState.hexes.find(h => h.hasRobber);
-    if (prevHex) prevHex.hasRobber = false;
+    for (const h of newState.hexes) h.hasRobber = false;
     newState.hexes.find(h => h.id === action.hexId)!.hasRobber = true;
 
     // Mandatory steal when targets exist
@@ -138,6 +151,14 @@ function handleBuildRoad(action: Extract<GameAction, { type: "BUILD_ROAD" }>, ne
 
     newState.edges.find(e => e.id === action.edgeId)!.road = { playerId };
     newPlayer.roadsBuilt += 1;
+    if (newState.freeRoadsRemaining > 0) {
+        const hasMoreValidEdges =
+            newPlayer.roadsBuilt < 15 &&
+            newState.edges.some(e => isValidRoadPlacement(e.id, newState, playerId));
+        if (!hasMoreValidEdges) {
+            newState.freeRoadsRemaining = 0;
+        }
+    }
     newState.log.push({ timestamp: Date.now(), text: "built a [road]", playerId });
     updateLongestRoad(newState);
     return { valid: true, newState };
@@ -182,6 +203,9 @@ function handleBuildCity(action: Extract<GameAction, { type: "BUILD_CITY" }>, ne
 }
 
 function handleBankTrade(action: Extract<GameAction, { type: "BANK_TRADE" }>, newState: GameState, newPlayer: GameState["players"][0], playerId: string): ActionResult {
+    if (!isValidResourceInput(action.offer) || !isValidResourceInput(action.request)) {
+        return { valid: false, error: "Invalid resource input." };
+    }
     if (!canAfford(action.offer, newPlayer)) return { valid: false, error: "Cannot afford offer." };
 
     let totalEffectiveOffers = 0;
@@ -234,6 +258,7 @@ function handleEndTurn(newState: GameState, newPlayer: GameState["players"][0], 
     newPlayer.devCardPlayedThisTurn = false;
     newPlayer.devCardsBoughtThisTurn = [];
     newState.freeRoadsRemaining = 0;
+    newState.pendingTradeOffer = null;
 
     const winner = checkWinCondition(newState);
     if (winner) {
@@ -281,6 +306,11 @@ function handlePassSpecialBuild(newState: GameState, playerId: string): ActionRe
         return { valid: false, error: "Not your special build turn." };
     }
     
+    const builder = newState.players.find(p => p.id === playerId);
+    if (builder) {
+        builder.devCardsBoughtThisTurn = [];
+    }
+
     newState.log.push({ timestamp: Date.now(), text: `passed special build`, playerId });
     
     // Advance to next special builder
@@ -334,6 +364,7 @@ function handlePlaceInitialRoad(action: Extract<GameAction, { type: "PLACE_INITI
 
     newState.edges.find(e => e.id === action.edgeId)!.road = { playerId };
     newPlayer.roadsBuilt += 1;
+    newState.log.push({ timestamp: Date.now(), text: "placed starting road", playerId });
 
     if (newState.initialPlacementRound === 1) {
         newState.initialPlacementIndex += 1;
@@ -353,7 +384,6 @@ function handlePlaceInitialRoad(action: Extract<GameAction, { type: "PLACE_INITI
 
     newState.currentPlayerId = newState.turnOrder[newState.initialPlacementIndex];
     newState.phase = "initial_settlement";
-    newState.log.push({ timestamp: Date.now(), text: "placed starting road", playerId });
     return { valid: true, newState };
 }
 
@@ -381,8 +411,7 @@ function handlePlayKnight(action: Extract<GameAction, { type: "PLAY_KNIGHT" }>, 
     newPlayer.devCardPlayedThisTurn = true;
 
     // Move robber
-    const prevHex = newState.hexes.find(h => h.hasRobber);
-    if (prevHex) prevHex.hasRobber = false;
+    for (const h of newState.hexes) h.hasRobber = false;
     newState.hexes.find(h => h.id === action.hexId)!.hasRobber = true;
 
     if (action.stealFromPlayerId) {
@@ -392,15 +421,12 @@ function handlePlayKnight(action: Extract<GameAction, { type: "PLAY_KNIGHT" }>, 
         newState.log.push({ timestamp: Date.now(), text: "played a [knight]", playerId });
     }
 
-    if (newState.phase === "roll") {
-        newState.phase = "action";
-    }
-
     updateLargestArmy(newState);
     return { valid: true, newState };
 }
 
 function handlePlayMonopoly(action: Extract<GameAction, { type: "PLAY_MONOPOLY" }>, newState: GameState, newPlayer: GameState["players"][0], playerId: string): ActionResult {
+    if (!RESOURCE_TYPES.includes(action.resource)) return { valid: false, error: "Invalid resource type." };
     if (newPlayer.devCardPlayedThisTurn) return { valid: false, error: "Already played a dev card this turn." };
 
     const idx = findPlayableDevCard(newPlayer, "monopoly");
@@ -428,6 +454,7 @@ function handlePlayYearOfPlenty(action: Extract<GameAction, { type: "PLAY_YEAR_O
 
     const yopIdx = findPlayableDevCard(newPlayer, "year_of_plenty");
     if (yopIdx === -1) return { valid: false, error: "No playable Year of Plenty card." };
+    if (!isValidResourceInput(action.resources)) return { valid: false, error: "Invalid resource input." };
 
     let totalRequested = 0;
     for (const [, amt] of Object.entries(action.resources)) {
@@ -471,6 +498,9 @@ function handlePlayRoadBuilding(newState: GameState, newPlayer: GameState["playe
 
 function handleOfferTrade(action: Extract<GameAction, { type: "OFFER_TRADE" }>, newState: GameState, newPlayer: GameState["players"][0], playerId: string): ActionResult {
     if (newState.settings.maritimeOnly) return { valid: false, error: "Player trading is disabled (maritime only)." };
+    if (!isValidResourceInput(action.offer) || !isValidResourceInput(action.request)) {
+        return { valid: false, error: "Invalid resource input." };
+    }
 
     const hasOffer = Object.entries(action.offer).some(([, v]) => (v || 0) > 0);
     const hasRequest = Object.entries(action.request).some(([, v]) => (v || 0) > 0);
@@ -482,6 +512,7 @@ function handleOfferTrade(action: Extract<GameAction, { type: "OFFER_TRADE" }>, 
         fromPlayerId: playerId,
         offer: action.offer,
         request: action.request,
+        rejectedByPlayerIds: [],
     };
     newState.log.push({ timestamp: Date.now(), text: "proposed a trade", playerId });
     return { valid: true, newState };
@@ -520,8 +551,21 @@ function handleRejectTrade(action: Extract<GameAction, { type: "REJECT_TRADE" }>
     if (pendingTrade.id !== action.offerId) return { valid: false, error: "Trade offer mismatch." };
     if (pendingTrade.fromPlayerId === playerId) return { valid: false, error: "Cannot reject your own trade offer." };
 
-    newState.pendingTradeOffer = null;
+    const rejected = pendingTrade.rejectedByPlayerIds ?? [];
+    if (rejected.includes(playerId)) {
+        return { valid: false, error: "You have already rejected this trade offer." };
+    }
+
+    const nextRejected = [...rejected, playerId];
+    pendingTrade.rejectedByPlayerIds = nextRejected;
     newState.log.push({ timestamp: Date.now(), text: `rejected the trade offer`, playerId });
+
+    const activeResponders = newState.players.filter(
+        p => p.id !== pendingTrade.fromPlayerId && p.isConnected !== false
+    );
+    if (activeResponders.every(p => nextRejected.includes(p.id))) {
+        newState.pendingTradeOffer = null;
+    }
     return { valid: true, newState };
 }
 
@@ -535,8 +579,13 @@ function handleCancelTrade(newState: GameState, playerId: string): ActionResult 
 }
 
 function handleDebugAddResources(action: Extract<GameAction, { type: "DEBUG_ADD_RESOURCES" }>, newState: GameState, newPlayer: GameState["players"][0], playerId: string): ActionResult {
-    if (typeof process !== "undefined" && process.env.NODE_ENV === "production") {
-        return { valid: false, error: "Debug commands disabled in production." };
+    const isViteProd = Boolean((import.meta as { env?: { PROD?: boolean } }).env?.PROD);
+    const isNodeProd = typeof process !== "undefined" && process.env.NODE_ENV === "production";
+    if (isViteProd || isNodeProd || newState.settings.gameMode === "online") {
+        return { valid: false, error: "Debug commands disabled in production or online mode." };
+    }
+    if (!isValidResourceInput(action.resources)) {
+        return { valid: false, error: "Invalid resource input." };
     }
     for (const [res, amt] of Object.entries(action.resources)) {
         if (amt && amt > 0) {

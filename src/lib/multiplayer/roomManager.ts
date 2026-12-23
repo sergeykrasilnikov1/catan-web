@@ -104,6 +104,7 @@ export class HostRoomManager {
   private clientIdToPeer = new Map<string, string>();
   private chatHistory: ChatMessage[] = [];
   private manualExpansionMode = false;
+  private closed = false;
 
   constructor(
     transportKind: TransportKind,
@@ -153,7 +154,9 @@ export class HostRoomManager {
     previewBoard: PreviewBoardData;
   }): Promise<void> {
     const normalizedCode = normalizeRoomCode(opts.roomCode);
+    this.closed = false;
     await this.transport.start(normalizedCode);
+    if (this.closed) return;
 
     const hostPlayer: OnlineLobbyPlayer = {
       id: opts.hostId,
@@ -326,6 +329,7 @@ export class HostRoomManager {
   }
 
   close(reason = "Host closed the room."): void {
+    this.closed = true;
     if (this.lobby) {
       this.transport.broadcast({ type: "HOST_CLOSED", reason });
     }
@@ -494,14 +498,14 @@ export class HostRoomManager {
         existing.name = sanitizePlayerName(msg.name, existing.name);
       }
 
+      if (this.lobby.status === "playing") {
+        this.callbacks.onPlayerConnectionChange?.(clientId, true);
+      }
+
       const activeState = this.callbacks.getGameState?.() ?? null;
       const sanitizedGameState = activeState
         ? sanitizeStateForPlayer(activeState, clientId)
         : null;
-
-      if (this.lobby.status === "playing") {
-        this.callbacks.onPlayerConnectionChange?.(clientId, true);
-      }
 
       this.transport.sendToPeer(peerId, {
         type: "JOIN_ACCEPTED",
@@ -624,6 +628,7 @@ export class GuestRoomManager {
   private pendingResolve: ((res: { valid: true; playerId: string } | { valid: false; error: string }) => void) | null = null;
   private joinTimer: ReturnType<typeof setTimeout> | null = null;
   private closedByHost = false;
+  private closed = false;
 
   constructor(
     transportKind: TransportKind,
@@ -669,12 +674,17 @@ export class GuestRoomManager {
 
     this.accepted = false;
     this.closedByHost = false;
+    this.closed = false;
 
     try {
       await this.transport.connect(normalized);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to connect to room.";
       return { valid: false, error: message };
+    }
+
+    if (this.closed) {
+      return { valid: false, error: "Connection cancelled." };
     }
 
     return new Promise<{ valid: true; playerId: string } | { valid: false; error: string }>(
@@ -738,6 +748,7 @@ export class GuestRoomManager {
   }
 
   close(): void {
+    this.closed = true;
     this.clearJoinTimer();
     this.pendingResolve = null;
     this.accepted = false;

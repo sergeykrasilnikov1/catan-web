@@ -54,10 +54,16 @@ export function pickTradeResponder(
   if (state.status !== "playing") return null;
 
   const allowReject = options?.allowReject ?? true;
+  const rejectedIds = new Set(offer.rejectedByPlayerIds ?? []);
   const eligibleBots = state.turnOrder
     .map((id) => state.players.find((p) => p.id === id))
     .filter(
-      (p): p is Player => !!p && !!p.isBot && p.id !== offer.fromPlayerId
+      (p): p is Player =>
+        !!p &&
+        !!p.isBot &&
+        p.id !== offer.fromPlayerId &&
+        p.isConnected !== false &&
+        !rejectedIds.has(p.id)
     );
 
   if (eligibleBots.length === 0) return null;
@@ -360,7 +366,8 @@ export function chooseBotAction(
   if (
     state.phase === "action" &&
     state.pendingTradeOffer &&
-    state.pendingTradeOffer.fromPlayerId !== botId
+    state.pendingTradeOffer.fromPlayerId !== botId &&
+    !(state.pendingTradeOffer.rejectedByPlayerIds ?? []).includes(botId)
   ) {
     const decision = evaluateTradeOffer(
       state,
@@ -418,7 +425,7 @@ export function chooseBotAction(
     }
 
     case "roll": {
-      // Save Knight for `action` phase because PLAY_KNIGHT in `roll` skips the dice roll!
+      // Roll dice first; knights can still be played during `action` phase after seeing the roll.
       return { type: "ROLL_DICE" };
     }
 

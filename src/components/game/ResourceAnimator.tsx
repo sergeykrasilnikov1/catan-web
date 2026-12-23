@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { GameState } from '../../lib/types';
 import { TreePine, BrickWall, Wheat, Mountain, Cloud } from 'lucide-react';
-import { axialToPixel, scaleCoords } from '../board/math';
 
 interface Props {
     state: GameState;
@@ -49,6 +48,16 @@ AnimatedParticle.displayName = 'AnimatedParticle';
 export function ResourceAnimator({ state }: Props) {
     const [particles, setParticles] = useState<AnimationParticle[]>([]);
     const lastDistributionRef = useRef(state.lastDistribution?.id || null);
+    const timersRef = useRef<number[]>([]);
+
+    useEffect(() => {
+        return () => {
+            for (const id of timersRef.current) {
+                window.clearTimeout(id);
+            }
+            timersRef.current = [];
+        };
+    }, []);
 
     useEffect(() => {
         if (state.lastDistribution && state.lastDistribution.id !== lastDistributionRef.current) {
@@ -56,7 +65,8 @@ export function ResourceAnimator({ state }: Props) {
 
             const distributionData = state.lastDistribution;
             // Wait a tiny bit for the layout to settle after the dice roll
-            setTimeout(() => {
+            const outerTimer = window.setTimeout(() => {
+                timersRef.current = timersRef.current.filter(id => id !== outerTimer);
                 if (!distributionData) return;
                 const newParticles: AnimationParticle[] = [];
 
@@ -121,11 +131,14 @@ export function ResourceAnimator({ state }: Props) {
                     setParticles(prev => [...prev, ...newParticles]);
 
                     // Cleanup particles after animation
-                    setTimeout(() => {
+                    const innerTimer = window.setTimeout(() => {
+                        timersRef.current = timersRef.current.filter(id => id !== innerTimer);
                         setParticles(prev => prev.filter(p => !newParticles.find(np => np.id === p.id)));
                     }, 1200);
+                    timersRef.current.push(innerTimer);
                 }
             }, 100);
+            timersRef.current.push(outerTimer);
         } else if (!state.lastDistribution) {
             lastDistributionRef.current = null;
         }

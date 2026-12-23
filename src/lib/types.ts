@@ -68,6 +68,7 @@ export interface TradeOffer {
   fromPlayerId: string;
   offer: ResourceInput;
   request: ResourceInput;
+  rejectedByPlayerIds?: string[];
 }
 
 export interface GameLogEntry {
